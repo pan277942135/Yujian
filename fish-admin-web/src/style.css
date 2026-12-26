@@ -1,0 +1,281 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    14px/1.55 system-ui,
+    sans-serif;
+  background: #f3f7f6;
+  color: #113d3b;
+}
+aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 196px;
+  background: #073b3c;
+  color: white;
+  padding: 32px 18px;
+}
+strong {
+  font-size: 24px;
+  display: block;
+}
+aside small {
+  color: #bcd4cc;
+  display: block;
+  margin: 6px 0 38px;
+}
+.foot {
+  position: absolute;
+  bottom: 0;
+}
+main {
+  margin-left: 196px;
+  padding: 0 3vw 24px;
+}
+header,
+.bar,
+.strip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  min-height: 66px;
+  border-bottom: 1px solid #dae5e1;
+}
+b,
+small {
+  color: #895919;
+  font-size: 12px;
+}
+h1 {
+  font-size: 27px;
+  margin: 18px 0;
+}
+.stats,
+.desk,
+.pair {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.stats div,
+section,
+.desk button {
+  background: white;
+  border: 1px solid #dce8e5;
+  border-radius: 14px;
+  padding: 18px;
+}
+.stats div,
+p {
+  color: #526e6b;
+}
+.stats strong {
+  color: #094f4b;
+  font-size: 28px;
+}
+input,
+select,
+button {
+  font: inherit;
+  border: 1px solid #d3e2de;
+  border-radius: 8px;
+  color: #005c55;
+  background: white;
+  padding: 9px 12px;
+  max-width: 100%;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:hover {
+  background: #e0f2ed;
+}
+:focus-visible {
+  outline: 3px solid #e6a733;
+  outline-offset: -3px;
+}
+aside button,
+.primary,
+.primary:hover {
+  background: #096e65;
+  color: white;
+  border-color: transparent;
+}
+aside button {
+  width: 100%;
+  text-align: left;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.bar {
+  margin: 12px 0;
+}
+.grid {
+  overflow: auto;
+  max-height: calc(100vh - 375px);
+  min-height: 320px;
+}
+table {
+  border-spacing: 0;
+  width: 100%;
+  min-width: 990px;
+}
+td,
+th {
+  text-align: center;
+  border-bottom: 1px solid #edf2f1;
+  padding: 8px;
+  background: white;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: #eef5f2;
+  z-index: 2;
+  font-size: 13px;
+  padding: 14px 6px;
+}
+tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+}
+th:first-child {
+  z-index: 3;
+}
+td button {
+  border: none;
+  padding: 4px;
+  font-weight: 600;
+}
+td small,
+.desk small {
+  display: block;
+}
+.thumb {
+  display: grid;
+  width: 82px;
+  height: 68px;
+  background: #eef5f2;
+  border-radius: 8px;
+  overflow: hidden;
+}
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.thumb img {
+  object-fit: cover;
+}
+.desk {
+  grid-template-columns: 1.5fr repeat(3, 1fr);
+}
+.desk button:first-child {
+  grid-row: span 2;
+}
+.desk img {
+  height: 174px;
+  margin: 10px auto;
+}
+.desk button:first-child img {
+  height: 340px;
+}
+.strip span {
+  width: 82px;
+  text-align: center;
+}
+.strip img {
+  height: 80px;
+  border-radius: 6px;
+}
+.strip span:first-child img {
+  border-radius: 50%;
+  border: 3px solid #d8ae64;
+  object-fit: cover;
+}
+.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.preview {
+  width: 100%;
+  height: clamp(210px, 33vh, 440px);
+  background: #eef4f1;
+  overflow: auto;
+  display: block;
+}
+.zoom img {
+  width: auto;
+  height: auto;
+  max-width: none;
+  min-width: 180%;
+}
+section {
+  overflow-wrap: anywhere;
+}
+.drop {
+  border: 2px dashed #83aba3;
+  padding: 14px;
+  display: block;
+}
+.danger {
+  color: #a2391a;
+}
+@media (max-width: 1150px) {
+  aside {
+    position: static;
+    width: auto;
+    padding: 12px 20px;
+  }
+  aside small,
+  aside button {
+    display: none;
+  }
+  aside strong {
+    font-size: 18px;
+  }
+  main {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .stats,
+  .desk,
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  section,
+  .stats div,
+  .desk button {
+    padding: 10px;
+  }
+  .desk button:first-child {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+  .desk button:first-child img {
+    height: 210px;
+  }
+  header {
+    font-size: 12px;
+  }
+  .bar button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .grid {
+    max-height: 60vh;
+  }
+}
