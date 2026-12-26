@@ -43,7 +43,10 @@ async function open(p: Page, path = "") {
 const shot = async (p: Page, name: string) => {
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(500);
-  await p.screenshot({ path: out + name + ".png", fullPage: true });
+  await p.screenshot({
+    path: out + name + ".png",
+    fullPage: !name.startsWith("overview-"),
+  });
 };
 const status = (p: Page) => p.getByRole("status");
 const file = async (w = 300, h = 190) => ({
@@ -359,6 +362,19 @@ test("T30 viewports keyboard", async ({ page: p }) => {
       )
       .toBeGreaterThanOrEqual(width === 390 ? 2 : 12);
     await shot(p, "overview-" + width);
+    const rect = await p.locator(".thumb").first().boundingBox();
+    if (!rect) throw Error("missing preview");
+    const pixels = await sharp(out + "overview-" + width + ".png")
+      .extract({
+        top: Math.round(rect.y) + 6,
+        left: Math.round(rect.x) + 6,
+        width: 60,
+        height: 48,
+      })
+      .png()
+      .toBuffer();
+    const stats = await sharp(pixels).stats();
+    expect(stats.channels[0].stdev).toBeGreaterThan(10);
     await p.locator("#fish" + grass).press("Enter");
     await expect(p.locator(".desk")).toBeVisible();
     expect(

@@ -63,7 +63,11 @@ async function start() {
   const current = (entry = load(props.url));
   try {
     const result = await current.promise;
-    if (entry === current) src.value = result;
+    if (entry === current) {
+      src.value = result;
+      // Keep decoded thumbnails until the paginated row unmounts.
+      observer.disconnect();
+    }
   } catch (e) {
     if (entry === current) {
       error.value =
