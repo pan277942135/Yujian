@@ -25,5 +25,6 @@ tmp=$(mktemp -d "$root/releases/.staging.XXXXXXXX")
 mkdir "$tmp/fish-admin"
 cp -R "$package/site/." "$tmp/fish-admin/"
 cmp "$package/SHA256SUMS" <(manifest "$tmp/fish-admin")
+install -m 644 "$package/SHA256SUMS" "$tmp/SHA256SUMS"
 chmod 755 "$tmp"
 mv -T "$tmp" "$dest"

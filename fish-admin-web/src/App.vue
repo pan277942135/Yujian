@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, nextTick, onMounted } from "vue";
+import { computed, ref, nextTick, onMounted, onUnmounted } from "vue";
 import { catalog, labels, type Fish } from "./model";
-import { list, locked, request } from "./api";
+import type { Admin } from "./admin";
 import Thumb from "./Thumb.vue";
 import Editor from "./Editor.vue";
-const dev = import.meta.env.DEV || import.meta.env.FISH_ISOLATED === true,
-  environment = dev ? "● 隔离预览 · AI 样图" : "● 生产只读";
+const props = defineProps<{ admin?: Admin }>();
+const environment = props.admin?.environment ?? "● 生产只读";
 const data = ref<Fish[]>([]),
-  error = ref(dev ? "读取资源中…" : locked),
+  error = ref(
+    props.admin
+      ? "读取资源中…"
+      : "生产只读 · 等待 Java 契约及身份验证，暂未开放访问",
+  ),
   q = ref(""),
   filter = ref("全部"),
   page = ref(1);
@@ -70,15 +74,9 @@ function update(f: Fish) {
 const denial = ref("");
 async function refresh() {
   try {
-    const rights = await request<{ review: boolean; publish: boolean }>(
-      "rights",
-    );
-    denial.value = !rights.review
-      ? "缺少审核权限"
-      : !rights.publish
-        ? "缺少发布权限"
-        : "";
-    data.value = await list();
+    if (!props.admin) return;
+    denial.value = await props.admin.denial();
+    data.value = await props.admin.list();
     error.value = "";
     route();
   } catch (e) {
@@ -86,7 +84,7 @@ async function refresh() {
   }
 }
 onMounted(() => {
-  if (dev) refresh();
+  if (props.admin) refresh();
   window.onpopstate = route;
   window.onbeforeunload = (e) => {
     if (dirty.value || busy.value) {
@@ -95,21 +93,25 @@ onMounted(() => {
     }
   };
 });
+onUnmounted(() => {
+  window.onpopstate = null;
+  window.onbeforeunload = null;
+});
 </script>
 <template>
   <aside>
     <strong>◉　渔见 AI</strong><small>鱼鉴资源管理中心</small
     ><button @click="go()">▦　资源总览</button
-    ><small class="foot">资源管理　/　V1.1</small>
+    ><small class="foot">资源管理　/　V1.2 R2</small>
   </aside>
   <main>
     <header>
       <span>鱼鉴资源　 /　{{ current?.name || "全部鱼种" }}</span
-      ><b>{{ environment }}</b>
+      ><b>{{ environment }}</b> <slot />
     </header>
     <section v-if="error || (id && !current)">
       <h1>{{ error || "未找到鱼种" }}</h1>
-      <button v-if="dev" @click="error ? refresh() : go()">
+      <button v-if="admin" @click="error ? refresh() : go()">
         {{ error ? "重试" : "返回总览" }}
       </button>
     </section>
@@ -266,7 +268,8 @@ onMounted(() => {
         </div>
         <p v-if="denial">{{ denial }}，仅可浏览工作台</p>
         <Editor
-          v-else
+          v-else-if="admin"
+          :admin="admin"
           :key="id + ':' + index"
           :fish="current"
           :index

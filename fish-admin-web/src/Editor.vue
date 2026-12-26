@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, onUnmounted } from "vue";
-import { type Fish, type Asset, labels, project } from "./model";
-import { request, digest, verify } from "./api";
+import { type Fish, labels, project } from "./model";
+import type { Admin } from "./admin";
+import { digest } from "./digest";
 import { processFile } from "./images";
 const props = defineProps<{
   fish: ReturnType<typeof project>;
   index: number;
+  admin: Admin;
 }>();
 const emit = defineEmits<{
   dirty: [boolean];
@@ -88,7 +90,8 @@ async function submit(restore = false) {
     return;
   if (
     !confirm(
-      "仅改变隔离库 " +
+      props.admin.environment +
+        " · 仅改变 " +
         f.name +
         " " +
         f.id +
@@ -103,28 +106,26 @@ async function submit(restore = false) {
     return;
   busy.value = true;
   emit("busy", true);
-  const op = crypto.randomUUID(),
-    tail = [f.id, i, a.v, op].join("/");
-  const call = <T,>(action: string, b = new Blob()) =>
-    request<T>(action + "/" + tail, b);
-  let stage = "",
-    published = false;
   try {
-    if (!restore && c) {
-      phase.value = stage = "上传";
-      if ((await call<{ sha: string }>("upload", c.blob)).sha !== c.sha)
-        throw Error("上传摘要不匹配");
-      phase.value = stage = "绑定";
-      if (!(await call<{ bound: boolean }>("bind")).bound)
-        throw Error("未绑定");
-    }
-    phase.value = stage = restore ? "恢复" : "发布";
-    const result = await call<Asset>(restore ? "restore" : "publish");
-    published = true;
-    phase.value = stage = "回读";
-    if (result.sha !== (restore ? a.history : c?.sha) || result.v !== a.v + 1)
-      throw Error("版本或内容不符");
-    const updated = await verify(f, i, result);
+    const { updated, result } = await props.admin.commit(
+      {
+        fish: f,
+        role: a.role,
+        before: a,
+        operationId: crypto.randomUUID(),
+        action: restore
+          ? { kind: "restore" }
+          : {
+              kind: "publish",
+              blob: c!.blob,
+              sha: c!.sha,
+              originalSha: c!.originalSha,
+              visual: true,
+              content: true,
+            },
+      },
+      (stage) => (phase.value = stage),
+    );
     emit("updated", updated);
     clear();
     phase.value =
@@ -135,20 +136,7 @@ async function submit(restore = false) {
       result.sha;
   } catch (e) {
     blocked.value = true;
-    const status = await request<{ stage: string }>("status/" + tail).catch(
-      () => null,
-    );
-    phase.value =
-      (published ? "回读失败，已提交" : stage + "待处理") +
-      " · " +
-      (status?.stage && status.stage !== "未知"
-        ? "服务记录 " + status.stage
-        : "结果未知") +
-      " · " +
-      String(e) +
-      " · 操作 " +
-      op +
-      "，请刷新核查";
+    phase.value = e instanceof Error ? e.message : "结果待确认，请刷新核查";
   } finally {
     busy.value = false;
     emit("busy", false);

@@ -1,3 +1,4 @@
+import { mediaPath } from "./media";
 import { roles } from "./model";
 type RecordValue = Record<string, unknown>;
 function object(v: unknown): RecordValue {
@@ -31,6 +32,7 @@ export function publicList(raw: unknown) {
 export function publicDetail(
   row: ReturnType<typeof publicList>[number],
   raw: unknown,
+  approved?: ReadonlyMap<string, string>,
 ) {
   const body = object(data(raw)),
     species = object(body.species);
@@ -60,9 +62,7 @@ export function publicDetail(
     const ref = item?.image_url;
     // Only render same-origin HTTPS API media. Preserve the distinction between
     // an inaccessible legacy object and a genuinely missing reference.
-    const safe =
-      typeof ref === "string" &&
-      /^\/api\/v1\/fish\/knowledge-media\/[A-Za-z0-9_/-]+$/.test(ref);
+    const safe = mediaPath(ref, row.id, approved);
     const state =
       matches.length > 1
         ? "冲突"
@@ -76,7 +76,7 @@ export function publicDetail(
     return {
       role,
       state,
-      url: state === "公开可读" ? String(ref) : "",
+      url: state === "公开可读" ? safe : "",
       binding: item?.id,
     };
   });

@@ -13,7 +13,9 @@
     "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contract && npm run build && npm run test:e2e && bash deploy/drill.sh",
     "build:java": "vite build --config java.config.ts",
     "test:v12": "node --import tsx --test tests/v12.ts",
-    "verify:v12": "npm run test:v12 && npm run verify"
+    "verify:v12": "npm run test:v12 && npm run verify",
+    "test:r2": "node --import tsx --test tests/r2.ts",
+    "verify:r2": "npm run test:r2 && npm run verify:v12"
   },
   "dependencies": {
     "vue": "^3.5.48"

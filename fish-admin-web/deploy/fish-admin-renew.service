@@ -1,0 +1,9 @@
+[Unit]
+Description=Check and renew the fish admin IP certificate
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/yujian-fish-renew --apply
+UMask=0077
+TimeoutStartSec=15min
