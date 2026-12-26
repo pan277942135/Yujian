@@ -1,3 +1,4 @@
+import { roles } from "./model";
 import type { Fish, Asset } from "./model";
 export const locked = "生产只读 · 等待 Java 契约及身份验证，暂未开放访问";
 export async function request<T>(
@@ -41,12 +42,23 @@ export async function digest(b: Blob) {
 export async function verify(f: Fish, i: number, expected: Asset) {
   const row = (await list()).find((x) => x.id === f.id);
   const detail = await request<Fish>("detail/" + f.id);
-  const want = f.assets.slice();
-  want[i] = expected;
+  const byRole = (assets: Asset[]) =>
+    roles.map((role) => {
+      const matches = assets.filter((a) => a.role === role);
+      if (matches.length !== 1 || assets.length !== roles.length)
+        throw Error("角色不唯一或缺失");
+      return matches[0];
+    });
+  if (expected.role !== roles[i]) throw Error("目标角色不匹配");
+  const want = byRole(f.assets).map((a) =>
+    a.role === expected.role ? expected : a,
+  );
   if (
     !row ||
     detail.id !== f.id ||
-    [detail, row].some((x) => JSON.stringify(x.assets) !== JSON.stringify(want))
+    [detail, row].some(
+      (x) => JSON.stringify(byRole(x.assets)) !== JSON.stringify(want),
+    )
   )
     throw Error("列表或详情不一致");
   for (const a of want) {

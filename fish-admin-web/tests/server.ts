@@ -96,7 +96,9 @@ export async function database() {
     op: string,
     m?: Media,
   ) {
-    const a = f.assets[i],
+    const matches = f.assets.filter((a) => a.role === roles[i]);
+    if (matches.length !== 1) return;
+    const a = matches[0],
       key = [f.id, i, v].join("/");
     const job = jobs.get(op);
     if (job && job.key !== key) return;
@@ -121,7 +123,7 @@ export async function database() {
     if (!next) return;
     files.set(next.sha, next);
     const result = asset(next, f.id, i, v + 1, a.sha);
-    f.assets[i] = result;
+    f.assets[f.assets.indexOf(a)] = result;
     jobs.set(op, { key, m: next, stage: "发布", result });
     return result;
   }
@@ -160,7 +162,9 @@ export default {
         if (action === "detail" && f) return json(f);
         if (action === "media" || action === "thumb") {
           const t = action === "thumb",
-            m = files.get(t ? id : f?.assets[i]?.sha || "");
+            m = files.get(
+              t ? id : f?.assets.find((a) => a.role === roles[i])?.sha || "",
+            );
           if (!m) return fail(404);
           res.setHeader("Content-Type", t ? "image/webp" : m.type);
           res.end(t ? m.thumb : m.data);
@@ -175,7 +179,7 @@ export default {
         req.headers.origin !== "http://" + req.headers.host ||
         req.headers["x-lab"] !== "local" ||
         !f ||
-        !f.assets[i] ||
+        !roles[i] ||
         !op ||
         !["upload", "bind", "publish", "restore"].includes(action)
       )

@@ -25,6 +25,7 @@ const candidate = ref<{
     h: number;
     url: string;
     sha: string;
+    originalSha: string;
   }>(),
   source = ref<File>(),
   zoom = ref(-1);
@@ -55,11 +56,13 @@ function choose(file?: File) {
     try {
       const result = await processFile(file, !!props.index, compress.value);
       const sha = await digest(result.blob);
+      const originalSha = result.blob === file ? sha : await digest(file);
       if (token !== epoch) return;
       candidate.value = {
         ...result,
         url: URL.createObjectURL(result.blob),
         sha,
+        originalSha,
       };
       phase.value = "候选 · 等待人工确认";
     } catch (e) {
@@ -124,7 +127,12 @@ async function submit(restore = false) {
     const updated = await verify(f, i, result);
     emit("updated", updated);
     clear();
-    phase.value = "完成 · 回读一致 v" + result.v + " · SHA-256 " + result.sha;
+    phase.value =
+      "完成 · 回读一致 v" +
+      result.v +
+      (restore ? " · 已恢复" : " · 已生效") +
+      " · SHA-256 " +
+      result.sha;
   } catch (e) {
     blocked.value = true;
     const status = await request<{ stage: string }>("status/" + tail).catch(
@@ -184,6 +192,10 @@ async function submit(restore = false) {
       <p>
         等比预览 ·
         点击放大后滚动查看，复点还原。源文件仅保留在本地，取消可撤销候选。
+      </p>
+      <p v-if="candidate">
+        原件 SHA-256 {{ candidate.originalSha }}<br />候选 SHA-256
+        {{ candidate.sha }}
       </p>
       <label
         class="drop"

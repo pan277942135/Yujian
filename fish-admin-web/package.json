@@ -9,8 +9,11 @@
     "test:unit": "node --import tsx --test tests/unit.ts",
     "test:contract": "node --import tsx --test tests/contract.ts",
     "build": "vite build",
-    "test:e2e": "playwright test",
-    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contract && npm run build && npm run test:e2e && bash deploy/drill.sh"
+    "test:e2e": "npm run build:java && playwright test",
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:contract && npm run build && npm run test:e2e && bash deploy/drill.sh",
+    "build:java": "vite build --config java.config.ts",
+    "test:v12": "node --import tsx --test tests/v12.ts",
+    "verify:v12": "npm run test:v12 && npm run verify"
   },
   "dependencies": {
     "vue": "^3.5.48"

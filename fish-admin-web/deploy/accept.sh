@@ -16,6 +16,7 @@ check_code 401 /fish-admin/assets/none.js
 auth=(-K "$root/curl.conf")
 check_code 200 /fish-admin/ "${auth[@]}"
 check_code 200 /fish-admin/grass/3 "${auth[@]}"
+check_code 404 /fish-admin/missing.png "${auth[@]}"
 check_code 404 /fish-admin/assets/none.js "${auth[@]}"
 check_code 403 /fish-admin/index.html "${auth[@]}" -X POST
 check_code 413 /fish-admin/index.html "${auth[@]}" -X POST -H 'Content-Length: 12582913' -H 'Expect: 100-continue'

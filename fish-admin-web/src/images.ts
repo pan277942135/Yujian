@@ -38,7 +38,7 @@ export function inspect(bytes: Uint8Array, name: string, mime: string) {
   } else {
     for (let p = 12; p + 8 <= bytes.length;) {
       const n = view.getUint32(p + 4, true),
-        t = tag(p + 4);
+        t = tag(p);
       if (t === "ANIM" || t === "ANMF" || (t === "VP8X" && bytes[p + 8] & 2))
         throw Error("拒绝动画");
       if (t === "VP8X") {
