@@ -5,7 +5,10 @@ export async function request<T>(
   body?: Blob,
   ms = 8000,
 ): Promise<T> {
-  if (!import.meta.env.DEV || location.hostname !== "127.0.0.1")
+  if (
+    !(import.meta.env.FISH_ISOLATED === true && window.isSecureContext) &&
+    (!import.meta.env.DEV || location.hostname !== "127.0.0.1")
+  )
     throw Error(locked);
   const res = await fetch("/api/lab/" + path, {
     method: body ? "POST" : "GET",

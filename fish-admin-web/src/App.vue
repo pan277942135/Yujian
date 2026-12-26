@@ -4,8 +4,8 @@ import { catalog, labels, type Fish } from "./model";
 import { list, locked, request } from "./api";
 import Thumb from "./Thumb.vue";
 import Editor from "./Editor.vue";
-const dev = import.meta.env.DEV,
-  environment = import.meta.env.DEV ? "● 隔离环境 · AI 样图" : "● 生产只读";
+const dev = import.meta.env.DEV || import.meta.env.FISH_ISOLATED === true,
+  environment = dev ? "● 隔离预览 · AI 样图" : "● 生产只读";
 const data = ref<Fish[]>([]),
   error = ref(dev ? "读取资源中…" : locked),
   q = ref(""),
@@ -100,7 +100,7 @@ onMounted(() => {
   <aside>
     <strong>◉　渔见 AI</strong><small>鱼鉴资源管理中心</small
     ><button @click="go()">▦　资源总览</button
-    ><small class="foot">资源管理　/　V1.0</small>
+    ><small class="foot">资源管理　/　V1.1</small>
   </aside>
   <main>
     <header>

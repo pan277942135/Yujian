@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { roles, type Asset, type Fish } from "../src/model";
@@ -130,7 +130,9 @@ export async function database() {
 export default {
   name: "isolated-fish",
   apply: "serve",
-  async configureServer(server) {
+  async configureServer(
+    server: Pick<ViteDevServer | PreviewServer, "middlewares">,
+  ) {
     const { rows, files, change } = await database();
     server.middlewares.use("/api/lab", async (req, res) => {
       const fail = (code: number) => {
