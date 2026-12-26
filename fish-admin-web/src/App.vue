@@ -168,8 +168,7 @@ onMounted(() => {
               <tr v-for="f in view.rows" :key="f.id">
                 <td>
                   <button :id="'fish' + f.id" @click="go(f.id)">
-                    {{ f.name }}</button
-                  ><small>{{ f.id }}</small
+                    {{ f.name }}</button><small>{{ f.id }}</small
                   ><small v-if="f.conflicts.length">⚠ 冲突</small>
                 </td>
                 <td v-for="({ a, state }, i) in f.slots" :key="i">
