@@ -1,0 +1,20 @@
+phase,method,path,role,contract
+1,GET,/admin/,viewer,中文首页及导航
+1,GET,/admin/api/v1/me,viewer,身份摘要及权限
+1,POST,/admin/logout,viewer,结束本地会话并说明Google会话状态
+1,GET,/admin/api/v1/overview,viewer,统计和采样时间
+1,GET,/admin/api/v1/users,viewer,q status cursor limit
+1,GET,/admin/api/v1/users/{id},viewer,脱敏详情和关联鱼获
+1,GET,/admin/api/v1/catches,viewer,user_id species_id from to cursor limit
+1,GET,/admin/api/v1/catches/{id},viewer,有效记录及媒体引用
+1,GET,/admin/api/v1/media/{kind}/{id},media_viewer,avatar catch bside asset白名单
+1,GET,/admin/api/v1/species,viewer,鱼种和槽位覆盖
+1,GET,/admin/api/v1/species/{id},viewer,六槽版本及审核状态
+1,GET,/admin/api/v1/gaps,viewer,缺口分类及引用数
+1,GET,/admin/api/v1/health,viewer,脱敏依赖状态
+2,POST,/admin/write/v1/assets,editor,单槽草稿上传
+2,POST,/admin/write/v1/assets/{id}/submit,editor,送审
+2,POST,/admin/write/v1/assets/{id}/review,reviewer,通过或拒绝
+2,POST,/admin/write/v1/assets/{id}/publish,publisher,发布
+2,POST,/admin/write/v1/assets/{id}/restore,publisher,恢复版本
+2,PATCH,/admin/write/v1/users/{id}/status,account_admin,禁用或恢复

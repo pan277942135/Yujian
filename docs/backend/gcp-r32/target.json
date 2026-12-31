@@ -1,0 +1,30 @@
+{
+  "project": "project-9ed80efd-dc7c-4960-b6b",
+  "number": "675975160410",
+  "region": "asia-east1",
+  "instance": "yujian-r3",
+  "database": "yujian_r3",
+  "bucket": "project-9ed80efd-dc7c-4960-b6b-r3-media",
+  "protected": [
+    "yujian-r3-test",
+    "yujian-r31-mobile"
+  ],
+  "service": "yujian-r32-admin",
+  "reader": "r32_reader",
+  "min": 0,
+  "max": 1,
+  "cpu": 1,
+  "memory": "512Mi",
+  "concurrency": 4,
+  "writes": false,
+  "anonymous": false,
+  "slots": [
+    "COVER_HERO",
+    "HERO",
+    "IDENTIFICATION",
+    "ECO",
+    "GEAR",
+    "SKILL"
+  ],
+  "evidence": "~/yujian-backend/evidence/gcp-r32"
+}
