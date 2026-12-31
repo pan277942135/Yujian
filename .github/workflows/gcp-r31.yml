@@ -1,0 +1,26 @@
+name: R31 gateway isolation
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'scripts/gcp_r31/**', 'docs/backend/gcp-r31/**', '.github/workflows/gcp-r31.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/gcp_r3/tools.lock pytest httpx==0.28.1
+      - run: bash scripts/gcp_r31/local.sh
+      - name: Non-root container smoke
+        run: |
+          tar -cf - scripts/gcp_r31/{Dockerfile,requirements.lock,gateway.py} docs/backend/gcp-r31/routes.csv |
+            docker build -f scripts/gcp_r31/Dockerfile -t r31-ci -
+          docker run --rm --network=none r31-ci python -c 'from scripts.gcp_r31.gateway import RULES; assert len(RULES)==31'
