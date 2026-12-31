@@ -53,6 +53,114 @@ function filters(type,q){
  el(form,'button','查询')
  form.onsubmit=e=>{e.preventDefault();const p=new URLSearchParams();for(const [k,v] of new FormData(form))if(v)p.set(k,v);location.hash=type+'?'+p}
 }
+function editor(row){
+ const dialog=el(document.body,'dialog','',{className:'editor'})
+ const close=el(dialog,'button','关闭')
+ close.onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ el(dialog,'h2',row.name_cn+' · '+labels[row.role])
+ const status=el(dialog,'p','加载中…')
+ status.setAttribute('role','status')
+ const area=el(dialog,'div')
+ const url='asset-history/'+encodeURIComponent(row.id)+'/'+row.role
+ let busy=false
+ dialog.showModal()
+ const alertError=e=>{status.textContent=e.message||'请求未确认，请重新查看历史';status.scrollIntoView({block:'nearest'})}
+ async function refresh(message=''){
+   const data=await get(url)
+   area.replaceChildren()
+   status.textContent=message
+   el(area,'p','当前版本 '+(data.current||'未绑定'))
+   if(data.current)image(area,'asset',String(data.current))
+   if(data.title)el(area,'strong',data.title)
+   if(data.description)el(area,'p',data.description)
+   const reason=el(area,'input','',{placeholder:'填写操作原因（必填）',maxLength:150})
+   reason.setAttribute('aria-label','操作原因')
+   const field=el(area,'input','',{type:'file',accept:'image/jpeg,image/png,image/webp',title:'选择新图片'})
+   const picture=el(area,'canvas','',{hidden:true})
+   async function draw(blob,canvas){
+     const im=await createImageBitmap(blob)
+     try{
+       if(im.width*im.height>24000000)throw Error('图片超过 2400 万像素')
+       canvas.width=Math.min(im.width,640)
+       canvas.height=Math.max(1,Math.round(canvas.width*im.height/im.width))
+       if(canvas.height>1200){canvas.width=Math.max(1,Math.round(canvas.width*1200/canvas.height));canvas.height=1200}
+       canvas.getContext('2d').drawImage(im,0,0,canvas.width,canvas.height)
+       canvas.hidden=false
+     }finally{im.close()}
+   }
+   field.onchange=async()=>{
+     picture.hidden=true
+     const f=field.files[0]
+     if(!f)return
+     try{
+       if(f.size>10485760)throw Error('文件超过 10 MiB')
+       await draw(f,picture)
+     }catch(e){field.value='';alertError(e)}
+   }
+   async function send(path,content,key){
+     const headers={'X-R323':'1','X-CSRF':data.csrf,'Idempotency-Key':key}
+     if(!(content instanceof FormData)){headers['Content-Type']='application/json';content=JSON.stringify(content)}
+     const r=await fetch(path,{method:'POST',headers,body:content})
+     const result=await r.json().catch(()=>({}))
+     if(!r.ok)throw Error(result.detail||'请求未确认，请重新加载版本并检查登录')
+     return result
+   }
+   async function act(action,target=''){
+     if(busy)return
+     busy=true
+     try{
+       if(!reason.value.trim()){reason.focus();throw Error('请先填写操作原因')}
+       const key=crypto.randomUUID()
+       const body={species_id:row.id,role:row.role,request_id:key,expected:data.expected,reason:reason.value.trim(),target,mime:''}
+       let payload
+       if(action==='upload'){
+         const f=field.files[0],ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f?.type]
+         if(!ext||picture.hidden)throw Error('请先选择有效的 JPEG、PNG 或 WebP 图片')
+         body.mime=f.type
+         payload=new FormData()
+         payload.append('meta',JSON.stringify(body))
+         payload.append('image',f,'upload.'+ext)
+       }else{
+         if(!confirm('我已核对图片及文案，确认'+(action==='publish'?'发布':'回退')+'「'+row.name_cn+' · '+labels[row.role]+'」？将立即影响线上鱼鉴。'))return
+         const publicKey=await send('/auth/write-options',{action,body},key)
+         publicKey.challenge=Uint8Array.from(atob(publicKey.challenge.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+         const c=await navigator.credentials.get({publicKey}),response={}
+         for(const k of ['clientDataJSON','authenticatorData','signature','userHandle'])if(c.response[k])response[k]=btoa(String.fromCharCode(...new Uint8Array(c.response[k]))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+         payload={body,credential:{id:c.id,rawId:c.id,type:c.type,response}}
+       }
+       status.textContent='处理中，请稍候…'
+       const result=await send('/admin/write/v1/'+action,payload,key)
+       const message=result.state==='DRAFT'?'已保存草稿，尚未发布':result.state==='ACTIVE'?'已生效，版本与图片回读通过。手机显示待核验。':'已提交，回读异常。请停止操作并核对版本。'
+       await refresh(message)
+       if(result.state==='ACTIVE')render()
+     }catch(e){alertError(e)}finally{busy=false}
+   }
+   el(area,'button','上传并保存草稿').onclick=()=>act('upload')
+   el(area,'button','重新加载版本').onclick=()=>refresh().catch(alertError)
+   el(area,'h3','草稿与可回退版本')
+   if(!data.entries.length)el(area,'p','暂无草稿或经过核验的历史版本')
+   for(const record of data.entries){
+     const a=el(area,'article')
+     el(a,'strong',record.action==='publish'?'待发布草稿':'历史版本 '+record.ref)
+     el(a,'p',record.time+' · '+record.reason)
+     el(a,'small','SHA256 '+record.sha)
+     const canvas=el(a,'canvas','',{hidden:true})
+     const preview=el(a,'button','核对图片')
+     const button=el(a,'button',record.action==='publish'?'确认发布':'回退至此版本',{disabled:true})
+     preview.onclick=async()=>{
+       try{
+         const {image}=await get(url+'/'+record.id)
+         await draw(new Blob([Uint8Array.from(atob(image),c=>c.charCodeAt(0))],{type:'image/webp'}),canvas)
+         button.disabled=false
+       }catch(e){alertError(e)}
+     }
+     button.onclick=()=>act(record.action,record.id)
+   }
+ }
+ refresh().catch(alertError)
+}
+
 function preflight({items:rows,historical},id){
  const box=el(root,'section','',{className:'preflight'})
  el(box,'h2','鱼鉴素材预检')
@@ -85,6 +193,7 @@ function preflight({items:rows,historical},id){
      if(row.state==='旧链接冲突')el(a,'p','原图存在，旧卡链接已被非生效版本占用，手机可能返回 404。')
      if(row.generation)image(a,'asset',row.ref)
      if(row.state==='当前缺失')el(a,'p','无可用前版，需核对原图或审批替换')
+     if(document.documentElement.dataset.writes)el(a,'button','替换与版本管理').onclick=()=>editor(row)
      el(a,'button','选择此槽').onclick=()=>{choose.value=key;input.focus()}
    }
    if(!list.childElementCount)el(list,'p','没有符合条件的槽位')

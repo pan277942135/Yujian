@@ -20,6 +20,9 @@ PAIR="__Host-r323-pair"
 FLOW="__Host-r323-flow"
 COOKIE=dict(secure=True,httponly=True,samesite="strict",path="/")
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,redirect_slashes=False)
+WRITES=bool(os.getenv('WRITER') and os.getenv('PROOF'))
+if WRITES:
+    from web import bridge
 sessions={}
 flows={}
 rates={}
@@ -81,11 +84,15 @@ async def gate(req:Request,call_next):
         clean()
         path=req.url.path
         require(req.headers.get('host')==RP)
+        write=WRITES and (path.startswith('/admin/write/') or path=='/auth/write-options')
+        if write:require(req.method=='POST',405)
         if req.method=="POST":
             require(req.headers.get('origin')==ORIGIN and req.headers.get('x-r323')=='1')
             require(req.headers.get('sec-fetch-site','same-origin')=='same-origin')
-            require(req.headers.get('content-type')=='application/json')
-            require(0<=int(req.headers.get('content-length','-1'))<=32768,413)
+            if write:await bridge.accept(req,active)
+            else:
+                require(req.headers.get('content-type')=='application/json')
+                require(0<=int(req.headers.get('content-length','-1'))<=32768,413)
         else:require(req.method=='GET',405)
         require(len(req.scope['query_string'])<=2048,414)
         if path.startswith('/auth/'):
@@ -93,7 +100,7 @@ async def gate(req:Request,call_next):
             if minute not in rates:rates.clear()
             rates[minute]=rates.get(minute,0)+1
             require(rates[minute]<=150,429)
-        if path.startswith('/admin'):
+        if path.startswith('/admin') and not write:
             require(req.method=='GET')
             if path=='/admin/':
                 try:await run_in_threadpool(active,req)
@@ -123,6 +130,7 @@ def files(name:str):
 @app.get('/admin/')
 def dashboard():
     html=(reader.base/'index.html').read_text().replace('<html ', '<html data-preflight="1" ')
+    if WRITES:html=html.replace('<html ','<html data-writes="1" ').replace('GCP · 只读','GCP · 鱼鉴编辑')
     return HTMLResponse(html.replace('<script defer src="ui.js">','<script defer src="/public/session.js"></script><script defer src="ui.js">'))
 
 @app.post("/auth/pair")
@@ -281,4 +289,5 @@ def slot_inventory(species: str = ""):
     historical = [key[:12] for key in reader.history() if key[:12] not in current] if not species else []
     return dict(items=items, historical=historical)
 
+if WRITES:bridge.install(app,active,SESSION)
 app.mount('/',reader.app)
