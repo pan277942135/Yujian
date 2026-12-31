@@ -40,11 +40,13 @@ def main() -> None:
     assert "/health/detector" in app.openapi()["paths"]
     assert "/api/feedback/ingest" in app.openapi()["paths"]
 
+    # During R3 recovery a successful main build must never redeploy the old project.
+    legacy = (ROOT / ".github/workflows/uat-deploy.yml").read_text(encoding="utf-8")
+    triggers = legacy.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].strip()
+    assert triggers == "workflow_dispatch:", "Legacy UAT must be manual only"
     require_text(
         ".github/workflows/uat-deploy.yml",
         [
-            "workflow_run:",
-            "branches:\n      - main",
             "YUJIAN_UAT_DEPLOY_ENABLED",
             "FISH_QWEN_REFINE_WORKER_URL: http://34.69.75.199:8002",
             "Qwen Refine Worker connectivity smoke",
