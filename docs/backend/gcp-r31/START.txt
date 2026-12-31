@@ -1,0 +1,1 @@
+在 GCP VM 接续执行 pan277942135/Yujian 最新 main 的 docs/backend/gcp-r31/README.md，读取同目录全部资源。自动定位两仓最新 main，保留 R3.0.2 私有环境及数据。按合同实施网关、Android、联调、修复、回归，直接 Push 两仓 main，跟踪 CI 并交付测试 APK。新增公开入口和费用集中确认一次。沙箱阻塞时只给一条普通 SSH 续跑命令，禁止重复迁移。
