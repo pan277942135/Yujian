@@ -170,7 +170,13 @@ app.include_router(feedback_ingest_router)
 app.include_router(inference_upload_router)
 app.include_router(auth_router)
 app.include_router(me_router)
-app.include_router(catches_router)
+if os.getenv("AC_API") == "1":
+    from app.achievements.api import laboratory_router
+    from app.db import engine
+
+    app.include_router(laboratory_router(engine))
+else:
+    app.include_router(catches_router)
 app.include_router(bside_jobs_router)
 app.include_router(batch_upload_router)
 app.include_router(automation_router)

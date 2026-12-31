@@ -342,6 +342,11 @@ def create_catch(
     user: AppUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CatchCreateResponse:
+    return _create_catch(payload, user, db)
+
+
+def _create_catch(payload: CatchCreate, user: AppUser, db: Session, *, on_insert=None) -> CatchCreateResponse:
+    """Keep optional lab journaling inside the original save transaction."""
     classifier = payload.classifier_result or {}
     # Explicit top-level nulls are authoritative; fall back to the historic
     # classifier envelope only when an older client omitted that top-level key.
@@ -411,6 +416,8 @@ def create_catch(
     )
     db.add(row)
     try:
+        if on_insert:
+            on_insert(row)
         db.commit()
     except IntegrityError:
         db.rollback()
