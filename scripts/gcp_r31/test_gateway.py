@@ -113,3 +113,43 @@ def test_pg_gateway(monkeypatch):
                     assert page.status_code == 200
                     ids.extend(x["id"] for x in page.json())
                 assert len(set(ids)) == len(ids) == total
+
+
+def test_binary_caps_and_restricted_endpoints():
+    from PIL import Image
+    stream = io.BytesIO()
+    Image.new("RGB", (5, 6), "#224488").save(stream, format="PNG")
+    image = stream.getvalue()
+    backend = Backend()
+    headers = {"Authorization": "Bearer one"}
+    with client(backend) as c:
+        for path in ("/api/v1/inference/upload", "/api/feedback/ingest"):
+            assert c.post(path).status_code in (403, 404)
+        assert c.get("/api/v1/catches/"+str(uuid.uuid4())+"/bside-status").status_code == 401
+        assert c.post("/api/v1/catches/"+str(uuid.uuid4())+"/bside", headers=headers).status_code == 403
+        path = "/api/v1/me/avatar"
+        assert c.post(path, headers=headers, files={"image": image}).status_code == 400
+        assert c.post(path, headers=headers, files={"file": image+b"a"*(5 << 20)}).status_code == 413
+        assert c.post(path, headers=headers, files={"file": ("ok.png", image, "image/png")}).status_code == 200
+        assert backend.sent["Content-Type"].startswith("multipart/form-data; boundary=")
+        for path in ("/api/v1/fish/species/%252e%252e", "/api/v1/fish/species/a%2fb",
+                     "/api/v1/catches?offset=1&offset=2", "/health?user=1"):
+            assert c.get(path).status_code == 404
+        assert c.get("/api/v1/me", headers=[("Authorization", "Bearer x"), ("Authorization", "Bearer y")]).status_code == 400
+
+
+def test_unknown_length_and_connection_timeout():
+    class Chunked(Backend):
+        def send(self, method, target, headers, body):
+            if self.status == 504:
+                raise TimeoutError()
+            response = Reply(200, b"\x00\xffdata", {"Content-Type": "image/webp"})
+            response.length = None
+            return io.BytesIO(), response
+    backend = Chunked()
+    with client(backend) as c:
+        reply = c.get("/api/v1/fish/gallery/21/media")
+        assert reply.content == b"\x00\xffdata"
+        assert reply.headers["Cache-Control"] == "private, no-store"
+        backend.status = 504
+        assert c.get("/api/v1/fish/gallery/21/media").status_code == 504

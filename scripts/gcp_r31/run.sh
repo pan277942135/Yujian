@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 mode=${1:-status}
-case "$mode" in plan|prepare|resume|verify|rollback|status) ;; *) exit 2;; esac
+case "$mode" in plan|prepare|resume|verify|rollback|status|private) ;; *) exit 2;; esac
 root="$HOME/yujian-backend/evidence/gcp-r31"
 mkdir -p "$root"
 chmod 700 "$root"

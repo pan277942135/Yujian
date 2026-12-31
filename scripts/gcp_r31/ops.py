@@ -51,6 +51,8 @@ def mark(event, **changes):
 def cmd(*args, data=None, timeout=100):
     p = subprocess.run(args, input=data, capture_output=True, timeout=timeout)
     if p.returncode:
+        if b"permitted customer" in p.stderr or b"FAILED_PRECONDITION" in p.stderr and b"organization policy" in p.stderr:
+            raise RuntimeError("ORG_POLICY")
         match = re.search(rb"PERMISSION_DENIED|NOT_FOUND|INVALID_ARGUMENT|ALREADY_EXISTS|UNAUTHENTICATED|ACCESS_TOKEN_SCOPE_INSUFFICIENT", p.stderr)
         raise RuntimeError(Path(args[0]).name + "_" + (match[0].decode() if match else str(p.returncode)))
     return p.stdout.decode().strip()
@@ -119,6 +121,8 @@ def preflight():
     require(read("artifacts", "repositories", "describe", "yujian-r3", "--location="+REGION)["dockerConfig"]["immutableTags"], "REGISTRY_DRIFT")
     require(not any("serviceAccount:"+SA in b["members"] for b in read("projects", "get-iam-policy", P)["bindings"]), "EXCESS_ROLE")
     names = {x["metadata"]["name"] for x in read("run", "services", "list", *REG[1:])}
+    if s.get("revision"):
+        require(SERVICE in names, "MISSING_GATEWAY")
     if SERVICE in names:
         require(s.get("deploying") and s.get("image"), "SERVICE_COLLISION")
         verify_service()
@@ -156,7 +160,15 @@ def verify_service():
     r = info["status"]
     spec = info["spec"]["template"]["spec"]
     container = spec["containers"][0]
-    require(spec["serviceAccountName"] == SA and container["image"] == s["image"]
+    limits = container["resources"]["limits"]
+    annot = info["spec"]["template"]["metadata"]["annotations"]
+    require(int(annot.get("autoscaling.knative.dev/minScale", "0")) == 0
+            and int(annot["autoscaling.knative.dev/maxScale"]) == 2
+            and spec["containerConcurrency"] == 4 and spec["timeoutSeconds"] == 90
+            and limits["cpu"] in {"1", "1000m"} and limits["memory"] == "512Mi"
+            and info["metadata"]["annotations"].get("run.googleapis.com/invoker-iam-disabled", "false") == "false",
+            "RESOURCE_OR_IAM_DRIFT")
+    require(len(spec["containers"]) == 1 and spec["serviceAccountName"] == SA and container["image"] == s["image"]
             and {x["name"]: x.get("value") for x in container.get("env", [])} == {"R31_UPSTREAM": s["upstream"]}
             and not spec.get("volumes"), "DEPLOY_DRIFT")
     rev = r["latestReadyRevisionName"]
@@ -221,7 +233,14 @@ def deploy():
         g("iam", "service-accounts", "create", SERVICE, "--display-name=R31 mobile only")
     member = "serviceAccount:" + SA
     if not any(b["role"] == "roles/run.invoker" and member in b["members"] for b in policy(OLD).get("bindings", [])):
-        g("run", "services", "add-iam-policy-binding", OLD, "--role=roles/run.invoker", "--member="+member, *REG[1:])
+        for pause in (0, 5, 12, 25):
+            time.sleep(pause)
+            try:
+                g("run", "services", "add-iam-policy-binding", OLD, "--role=roles/run.invoker", "--member="+member, *REG[1:])
+                break
+            except RuntimeError as err:
+                if str(err) != "gcloud_INVALID_ARGUMENT" or pause == 25:
+                    raise
     require([b["role"] for b in policy(OLD).get("bindings", []) if member in b["members"]] == ["roles/run.invoker"], "UPSTREAM_ROLE")
     if not s.get("revision"):
         existing = read("run", "services", "list", *REG[1:])
@@ -233,7 +252,12 @@ def deploy():
               "--set-env-vars=R31_UPSTREAM="+s["upstream"])
         rev, url = verify_service()
         assert_private(url)
-        require(request(url, private=True).status_code == 200, "PRIVATE_GATEWAY")
+        for pause in (0, 7, 15, 30):
+            time.sleep(pause)
+            if request(url, private=True).status_code == 200:
+                break
+        else:
+            raise RuntimeError("PRIVATE_GATEWAY")
         mark("PRIVATE_GATEWAY_OK", revision=rev, url=url)
     if not s.get("rehearsal"):
         require(request(s["url"], "/docs", True).status_code == 404 and
@@ -266,6 +290,7 @@ def verify():
     with Client(url) as client:
         check(client)
         mark("PUBLIC_READ_OK")
+        require(__debug__, "ASSERTS_REQUIRED")
         require(not s.get("write_pending"), "RECONCILE_INCOMPLETE_WRITE")
         if not s.get("business"):
             mark("SYNTHETIC", write_pending=True)
@@ -278,7 +303,7 @@ def verify():
 
 def main(mode):
     if mode == "status":
-        print({k: s.get(k) for k in ("original_revision", "revision", "local_id", "business", "public_verified")})
+        print({k: s.get(k) for k in ("original_revision", "revision", "local_id", "business", "public_verified", "org_restricted", "android_verified")})
         return
     if mode == "rollback":
         rollback()
@@ -287,6 +312,17 @@ def main(mode):
     preflight()
     if mode == "plan":
         return
+    if mode == "private":
+        require(s.get("owner_scope") == build_tag()[1] and s.get("revision") and not s.get("public_verified"),
+                "PRIVATE_PREVIEW_REQUIRED")
+        require(request(s["url"], private=True).status_code == 200, "PRIVATE_GATEWAY")
+        assert_private(s["url"])
+        require(request(s["url"], "/api/v1/fish/species", True).status_code == 200 and
+                request(s["url"], "/docs", True).status_code == 404, "PRIVATE_READS")
+        mark("PRIVATE_HTTP_OK")
+        return
+    if mode == "resume":
+        require(not s.get("org_restricted"), "ORG_POLICY")
     if mode in ("prepare", "resume"):
         prepare()
     if mode == "prepare":
@@ -295,14 +331,17 @@ def main(mode):
         if mode == "resume":
             deploy()
         verify()
-    except Exception:
+    except Exception as exc:
         if s.get("granted"):
             rollback()
+        if str(exc) == "ORG_POLICY":
+            mark("PUBLIC_RESTRICTED", org_restricted=True)
         raise
-    if not s.get("android_verified"):
-        print("ANDROID")
+    head = cmd("git", "-C", ANDROID, "rev-parse", "HEAD")
+    if s.get("android_verified") != head:
+        mark("ANDROID")
         cmd("bash", X / "android.sh", timeout=2400)
-        mark("ANDROID_OK", android_verified=True)
+        mark("ANDROID_OK", android_verified=head)
 
 
 if __name__ == "__main__":
