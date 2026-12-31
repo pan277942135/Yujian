@@ -8,9 +8,10 @@ columns = {
     "users": "id,nickname,disabled,created_at,avatar_object_name",
     "user_privacy_settings": "user_id,ai_model_improvement_enabled",
     "fish_catches": "id,user_id,species_id,species_name,length_cm,weight_kg,captured_at,bside_status,image_object_name,bside_result_object_name,deleted_at",
+    "fish_cards": "id,species_id,card_type,status,asset_version_id,image_url",
     "fish_species": "id,name_cn,status",
     "species_catalog": "species_key,catalog_order",
-    "fish_knowledge_asset_versions": "id,species_id,asset_role,version,status,object_name",
+    "fish_knowledge_asset_versions": "id,species_id,asset_role,version,status,object_name,image_url,asset_type",
     "fish_knowledge_asset_reviews": "id,version_id,visual_qa_result,content_qa_result",
 }
 
@@ -33,6 +34,7 @@ def provision(conn, pw, create):
         cur.execute("grant usage on schema public to r32_reader")
         cur.execute("alter role r32_reader set default_transaction_read_only=on")
         cur.execute("alter role r32_reader set statement_timeout='4s'")
+    if create:
         for table, fields in columns.items():
             cur.execute(f"grant select ({fields}) on public.{table} to r32_reader")
     cur.execute("""select 1 from pg_roles where rolname='r32_reader' and
@@ -62,6 +64,7 @@ def provision(conn, pw, create):
     )
     if cur.fetchone()[0]:
         raise ValueError("create privilege")
+    cur.execute("alter role r32_reader set idle_session_timeout='60s'")
     conn.commit()
 
 
@@ -85,9 +88,36 @@ if __name__ == "__main__":
             conn = connect("r3_migration", d["migration"])
             try:
                 provision(conn, d["pw"], d["create"])
+                if d.get("release_idle"):
+                    cur = conn.cursor()
+                    cur.execute(
+                        """select pg_terminate_backend(pid) from pg_stat_activity
+                    where datname=current_database() and usename='r32_reader'
+                    and backend_type='client backend' and state='idle' and xact_start is null
+                    and state_change<now()-interval '60 seconds'"""
+                    )
+                    cur.fetchall()
+                    conn.commit()
             finally:
                 conn.close()
             conn = connect("r32_reader", d["pw"])
             conn.close()
     except Exception as e:
-        sys.exit(type(e).__name__)
+        code = e.args[0].get("C", "") if e.args and isinstance(e.args[0], dict) else ""
+        sys.exit(
+            type(e).__name__
+            + " "
+            + code
+            + (
+                " " + str(e)
+                if type(e) == ValueError
+                and str(e)
+                in [
+                    "role",
+                    "effective write or sequence grant",
+                    "effective columns",
+                    "create privilege",
+                ]
+                else ""
+            )
+        )

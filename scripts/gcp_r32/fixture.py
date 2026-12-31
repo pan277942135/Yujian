@@ -19,9 +19,11 @@ create table species_catalog(species_key text,catalog_order int);
 create table fish_species(id text,name_cn text,status text);
 insert into fish_species values('carp','鲤鱼','ACTIVE');
 insert into species_catalog values('carp',1);
-create table fish_knowledge_asset_versions(id int,species_id text,asset_role text,version int,status text,object_name text);
+create table fish_cards(id int,species_id text,card_type text,status text,asset_version_id int,image_url text,description text);
+insert into fish_cards values(1,'carp','HERO','ACTIVE',1,'image',null);
+create table fish_knowledge_asset_versions(id int,species_id text,asset_role text,version int,status text,object_name text,image_url text,asset_type text,metadata_json text);
 create table fish_knowledge_asset_reviews(id int,version_id int,visual_qa_result text,content_qa_result text);
-insert into fish_knowledge_asset_versions values(1,'carp','HERO',1,'ACTIVE','fish-assets/carp/test.jpg');
+insert into fish_knowledge_asset_versions values(1,'carp','HERO',1,'ACTIVE','fish-assets/carp/test.jpg','image','HERO',null);
 """.strip().rstrip(";").split(";"):
         c.exec_driver_sql(sql)
 from grants import provision

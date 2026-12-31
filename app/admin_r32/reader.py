@@ -127,7 +127,7 @@ def db():
             password=env["DB_PASSWORD"],
             db="yujian_r3",
         ),
-        pool_size=2,
+        pool_size=1,
         max_overflow=0,
         pool_timeout=4,
         pool_pre_ping=True,
@@ -157,13 +157,46 @@ def health():
     )
 
 
+# Match version bindings and the unbound legacy fallback in fish_knowledge.api.
+effective = """
+with cards as (
+ select id,species_id,asset_version_id,status,image_url,case card_type when 'ECOLOGY' then 'ECO' when 'RECORD' then 'GEAR'
+ when 'FISHING' then 'SKILL' else card_type end role from fish_cards
+), active_versions as (
+ select id,species_id,image_url,object_name,coalesce(nullif(asset_role,''),case when asset_type='COVER' then 'COVER_LIST' else asset_type end) role
+ from fish_knowledge_asset_versions where status='ACTIVE'
+), candidates as (
+ select v.species_id,v.role,v.id::text ref,v.object_name obj,
+ (v.role='COVER_HERO' or (select count(*) from cards c where c.asset_version_id=v.id)=1
+ and exists(select 1 from cards c where c.asset_version_id=v.id and c.status='ACTIVE'
+ and c.species_id=v.species_id and c.role=v.role and c.image_url=v.image_url)) ok
+ from active_versions v where v.role in ('COVER_HERO','HERO','IDENTIFICATION','ECO','GEAR','SKILL')
+ union all
+ select c.species_id,c.role,'c'||c.id,c.image_url,true from cards c
+ where c.status='ACTIVE' and c.asset_version_id is null and not exists
+ (select 1 from active_versions v where v.species_id=c.species_id and v.role=c.role)
+), live as (
+ select species_id,role,min(ref) ref,min(obj) obj from candidates group by species_id,role
+ having count(*)=1 and bool_and(ok)
+)
+"""
+
+def legacy_key(path,species):
+    if not path:return None
+    parts=path.split('/')
+    if len(parts)!=8 or parts[:5]!=['','api','v1','fish','knowledge-media'] or parts[5]!=species:return None
+    kind,name=parts[-2:]
+    if re.fullmatch(r'v[0-9]+\.webp',name):return f'fish-assets/fish-knowledge/{species}/{kind}/{name}'
+    if re.fullmatch(r'[0-9a-f]{64}\.(?:webp|jpg|png)',name):return None
+    return f'fish-assets/{species}/cards/{name}'
+
 @app.get(api + "/overview")
 def overview():
     return (
-        one(f"""select now() sampled_at,(select count(*) from users) users,
+        one(effective+f"""select now() sampled_at,(select count(*) from users) users,
     (select count(*) from fish_catches where deleted_at is null) catches,
     (select count(*) {species_sql}) species,
-    (select count(distinct (species_id,asset_role)) from {versions} where status='ACTIVE' and asset_role in ('COVER_HERO','HERO','IDENTIFICATION','ECO','GEAR','SKILL') and species_id in (select s.id {species_sql})) active_slots,
+    (select count(*) from live where species_id in (select s.id {species_sql})) active_slots,
     true ready""")
         | {
             "historical": len(history()) if history() else None,
@@ -254,8 +287,7 @@ def catch(id: str):
 @app.get(api + "/species")
 def species(cursor: int = cursor_q, limit: int = limit_q):
     return page(
-        f"""select s.id,s.name_cn,(select count(distinct asset_role) from {versions} v
-    where v.species_id=s.id and v.status='ACTIVE' and asset_role in ('COVER_HERO','HERO','IDENTIFICATION','ECO','GEAR','SKILL')) active_slots {species_sql} order by c.catalog_order,s.id""",
+        effective+f"""select s.id,s.name_cn,(select count(*) from live where species_id=s.id) active_slots {species_sql} order by c.catalog_order,s.id""",
         cursor,
         limit,
     )
@@ -270,20 +302,8 @@ def detail(id: str):
     where v.species_id=:id order by v.version desc,v.id desc limit 500""",
         id=id,
     )
-    return row | dict(
-        slots={
-            s: next(
-                (
-                    r["id"]
-                    for r in rows
-                    if r["asset_role"] == s and r["status"] == "ACTIVE"
-                ),
-                None,
-            )
-            for s in slots
-        },
-        versions=rows,
-    )
+    current={r["role"]:r["ref"] for r in query(effective+"select role,ref from live where species_id=:id",id=id)}
+    return row|dict(slots={s:current.get(s) for s in slots},versions=rows)
 
 
 def history():
@@ -322,12 +342,19 @@ def gaps(cursor: int = cursor_q, limit: int = limit_q):
         f"""select object_name,bool_or(status='ACTIVE') active,count(*) refs from {versions} group by object_name order by object_name limit 5000"""
     )
     objects = {fingerprint(r["object_name"]): r for r in rows}
-    ids = sorted(set(refs) | set(objects))
+    for r in objects.values():r['active']=False
+    for entry in query(effective+"select * from live"):
+        key=entry['obj'] if entry['ref'].isdigit() else legacy_key(entry['obj'],entry['species_id'])
+        if key:
+            item=objects.setdefault(fingerprint(key),dict(object_name=key,refs=1))
+            item['active']=True
+    ids = sorted(refs)+sorted(set(objects)-set(refs))
 
     def check(h):
         r = objects.get(h, {})
         key = r.get("object_name")
-        state = "待核"
+        count,code=refs.get(h,[None,0])
+        state={404:'历史缺失',200:'已恢复',403:'无权限'}.get(code,'待核')
         if key and valid("asset", key, ""):
             try:
                 if bucket().blob(key).exists(timeout=2, retry=None):
@@ -349,8 +376,8 @@ def gaps(cursor: int = cursor_q, limit: int = limit_q):
         return dict(
             reference=h[:12],
             historical=h in refs if refs else None,
-            active=r.get("active"),
-            refs=r.get("refs", refs.get(h)),
+            active=r.get("active",False),
+            refs=r.get("refs", count),
             state=state,
         )
 
@@ -375,13 +402,17 @@ def media(kind: str, id: str):
     if env.get("MEDIA_SUB") != env["OWNER_SUB"]:
         raise HTTPException(403)
     if kind not in media_sql or (
-        kind == "asset" and not re.fullmatch("[0-9]{1,9}", id)
+        kind == "asset" and not re.fullmatch("c?[0-9]{1,9}", id)
     ):
         raise HTTPException(404)
     print(
         "media_request", fingerprint(env["OWNER_SUB"])[:12], kind, fingerprint(id)[:12]
     )
-    r = one(media_sql[kind], id=int(id) if kind == "asset" else id)
+    if kind=="asset" and id.startswith("c"):
+        r=one(effective+"select obj,species_id owner from live where ref=:id",id=id)
+        r["obj"]=legacy_key(r["obj"],r["owner"])
+    else:
+        r = one(media_sql[kind], id=int(id) if kind == "asset" else id)
     if not valid(kind, r["obj"], r["owner"]):
         raise HTTPException(404)
     blob = bucket().blob(r["obj"])

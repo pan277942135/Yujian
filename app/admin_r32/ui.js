@@ -1,7 +1,7 @@
 'use strict'
 const $=s=>document.querySelector(s), root=$('#content'), form=$('form')
 const menu={overview:'概览',users:'用户',catches:'鱼获',species:'鱼鉴',gaps:'图片核查'}
-const names={users:'用户',catches:'有效鱼获',species:'在册鱼种',ready:'数据库就绪',active_slots:'生效版本槽位',historical:'历史缺图清单',sampled_at:'采样时间',origin:'记录来源',nickname:'昵称',disabled:'已禁用',created_at:'创建时间',avatar:'头像',consent:'模型改进授权',user_id:'所属用户',species_id:'鱼种编号',species_name:'鱼种',length_cm:'长度 cm',weight_kg:'重量 kg',captured_at:'捕获时间',bside_status:'B 面状态',photo:'主图',bside:'B 面',name_cn:'中文名',reference:'对象指纹',active:'当前生效',refs:'引用数',state:'对象状态',version:'版本',asset_role:'槽位',status:'发布状态',visual_qa_result:'视觉审核',content_qa_result:'内容审核',id:'编号'}
+const names={users:'用户',catches:'有效鱼获',species:'在册鱼种',ready:'数据库就绪',active_slots:'生效槽位（含旧卡）',historical:'历史缺图清单',sampled_at:'采样时间',origin:'记录来源',nickname:'昵称',disabled:'已禁用',created_at:'创建时间',avatar:'头像',consent:'模型改进授权',user_id:'所属用户',species_id:'鱼种编号',species_name:'鱼种',length_cm:'长度 cm',weight_kg:'重量 kg',captured_at:'捕获时间',bside_status:'B 面状态',photo:'主图',bside:'B 面',name_cn:'中文名',reference:'对象指纹',active:'当前生效',refs:'引用数',state:'对象状态',version:'版本',asset_role:'槽位',status:'发布状态',visual_qa_result:'视觉审核',content_qa_result:'内容审核',id:'编号'}
 const labels={COVER_HERO:'封面',HERO:'主视觉',IDENTIFICATION:'识别',ECO:'生态',GEAR:'装备',SKILL:'技巧'}
 function el(parent,tag,text,attrs={}){
  const n=document.createElement(tag);n.textContent=text??'';Object.assign(n,attrs);parent.append(n);return n
@@ -24,7 +24,7 @@ function cards(row,slot=false){
  const grid=el(root,'div','',{className:'grid'})
  for(const [k,v] of Object.entries(row)){
  const a=el(grid,'article',labels[k]||names[k]||k)
- el(a,'div',slot?(v?'#'+v:'未绑定生效版本'):show(k,v))
+ el(a,'div',slot?(v?(String(v).startsWith("c")?"旧卡 #"+v.slice(1):"#"+v):'缺少有效绑定'):show(k,v))
  if(slot&&v)image(a,'asset',v)
  }
 }
@@ -66,7 +66,7 @@ async function render(){
  if(seq!==current)return
  me=identity;$('#account').textContent=me.account;$('#rev').textContent=me.revision
  $('#clock').textContent='北京时间 · '+date(Date.now());root.replaceChildren()
- if(type==='overview'){cards(data);el(root,'p','生效槽位按数据库版本统计。实际可读性请查看图片核查。')}
+ if(type==='overview'){cards(data);el(root,'p','生效槽位按版本绑定及旧卡回退统计。实际可读性请查看图片核查。')}
  else if(id){
  el(root,'button','返回列表').onclick=()=>{if(history.state?.prior)history.back();else location.hash=type}
  const {versions,slots,...row}=data;cards(row)

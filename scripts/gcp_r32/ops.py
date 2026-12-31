@@ -8,8 +8,20 @@ bucket = P + "-r3-media"
 
 
 def call(*args, data=None):
+    stage = " ".join(args[3:5] if args[0] == "gcloud" else args[:3])
+    print(stage, flush=True)
+    with (OUT / "steps").open("a") as f:
+        print(int(time.time()), stage, file=f)
     result = subprocess.run(args, input=data, capture_output=True, timeout=300)
     if result.returncode:
+        import re
+
+        classes = re.findall(
+            r"PERMISSION_DENIED|NOT_FOUND|FAILED_PRECONDITION|INVALID_ARGUMENT|ALREADY_EXISTS|DatabaseError|ValueError|[0-9]{5}",
+            result.stderr.decode(errors="replace"),
+        )
+        with (OUT / "steps").open("a") as f:
+            print(stage, result.returncode, classes[:2], file=f)
         raise RuntimeError(args[0] + " failed " + str(result.returncode))
     return result.stdout.decode().strip()
 
@@ -144,12 +156,20 @@ def check(service):
     )
 
 
-def verify(owner):
+def verify(owner, candidate=None):
     service = runinfo()
     check(service)
     url = service["status"]["url"]
-    assert url.startswith("https://" + S + "-") and url.endswith(".run.app")
-    assert policy() == [{"role": "roles/run.invoker", "members": ["user:" + owner]}]
+    if candidate:
+        url = next(
+            t["url"]
+            for t in service["status"]["traffic"]
+            if t.get("tag") == "r32-check" and t["revisionName"] == candidate
+        )
+    assert url.startswith(
+        "https://" + ("r32-check---" if candidate else "") + S + "-"
+    ) and url.endswith(".run.app")
+    assert not policy()  # Owner access is inherited, no direct grants.
     tok = g("auth", "print-identity-token")
 
     class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -160,6 +180,7 @@ def verify(owner):
     for name in [
         "anonymous",
         "forged",
+        "me",
         "health",
         "overview",
         "users",
@@ -184,6 +205,10 @@ def verify(owner):
             with client.open(req, timeout=60) as res:
                 assert name not in ("anonymous", "forged") and res.status == 200
                 data = json.load(res)
+                if name == "me":
+                    assert data["account"] == owner and data["media"]
+                    if candidate:
+                        assert data["revision"] == candidate
                 if name == "health":
                     assert data["ready"]
                 if name == "overview":
@@ -192,7 +217,16 @@ def verify(owner):
             if name not in ("anonymous", "forged") or e.code not in (401, 403):
                 raise RuntimeError(name + " " + str(e.code))
         print(name, "PASS")
-    print("PREVIEW", url, service["status"]["latestReadyRevisionName"])
+    actual = (
+        next(
+            t["revisionName"]
+            for t in service["status"]["traffic"]
+            if t.get("percent") == 100
+        )
+        if not candidate
+        else candidate
+    )
+    print("PREVIEW", url, actual)
 
 
 def resume(a, owner):
@@ -222,7 +256,15 @@ def resume(a, owner):
         save(st)
     assert st["scope"] == scope
     if "service" in st:
-        check(runinfo())
+        service = runinfo()
+        assert service["metadata"]["uid"] == st["service"]
+        assert not policy()
+        if st.get("verified"):
+            assert all(
+                t["revisionName"] in (st["verified"], st["candidate"])
+                for t in service["status"]["traffic"]
+            )
+        check(service)
         assert policy() in (
             [],
             [{"role": "roles/run.invoker", "members": ["user:" + owner]}],
@@ -243,8 +285,12 @@ def resume(a, owner):
 
         with tempfile.TemporaryDirectory() as cfg:
             cli = docker + ["--config", cfg]
-            auth = base64.b64encode(("oauth2accesstoken:"+g("auth","print-access-token")).encode()).decode()
-            (Path(cfg)/"config.json").write_text(json.dumps({"auths":{host:{"auth":auth}}}))
+            auth = base64.b64encode(
+                ("oauth2accesstoken:" + g("auth", "print-access-token")).encode()
+            ).decode()
+            (Path(cfg) / "config.json").write_text(
+                json.dumps({"auths": {host: {"auth": auth}}})
+            )
             call(*cli, "push", tag)
         sha = g(
             "artifacts",
@@ -273,7 +319,16 @@ def resume(a, owner):
             "uniqueId"
         ]
         save(st)
-    assert get("iam", "service-accounts", "describe", sa)["uniqueId"] == st["uid"]
+    for delay in [3, 6, 12, 0]:
+        try:
+            assert (
+                get("iam", "service-accounts", "describe", sa)["uniqueId"] == st["uid"]
+            )
+            break
+        except RuntimeError:
+            if not delay:
+                raise
+            time.sleep(delay)
     if "secret" not in st:
         g(
             "secrets",
@@ -287,7 +342,8 @@ def resume(a, owner):
         save(st)
     d = dict(
         instance=instance,
-        create=not st.get("reader"),
+        create=not st.get("cards_v2"),
+        release_idle=os.getenv("R32_RELEASE_IDLE") == "1" and st.get("reader"),
         pw=g("secrets", "versions", "access", "1", "--secret=" + secret),
         migration=g(
             "secrets", "versions", "access", "1", "--secret=yujian-r3-migration"
@@ -308,6 +364,7 @@ def resume(a, owner):
         data=json.dumps(d).encode(),
     )
     st["reader"] = True
+    st["cards_v2"] = True
     save(st)
     g(
         "secrets",
@@ -341,11 +398,10 @@ def resume(a, owner):
     claims = json.loads(base64.urlsafe_b64decode(part + "==="))
     assert claims["email"] == owner and claims["email_verified"] is True
     hist = D.parents[1] / "gcp-r3" / P / "fish-assets-review.json"
-    refs = (
-        {digest(k): len(v) for k, v in json.loads(hist.read_text())["pending"].items()}
-        if hist.exists()
-        else {}
-    )
+    from history_check import inventory
+
+    refs = inventory(hist, bucket, g("auth", "print-access-token"))
+    (OUT / "historical.json").write_text(json.dumps(refs))
     params = dict(
         OWNER=owner,
         OWNER_SUB=claims["sub"],
@@ -358,7 +414,7 @@ def resume(a, owner):
     config.write_text(json.dumps(params))
     if st.get("deployed") != st["pin"]:
         assert not st.get("service") or st.get("verified")
-        flags = ["--no-traffic"] if st.get("service") else []
+        flags = ["--no-traffic", "--tag=r32-check"] if st.get("service") else []
         g(
             "run",
             "deploy",
@@ -396,16 +452,15 @@ def resume(a, owner):
     assert get("run", "revisions", "describe", st["candidate"], region)["status"][
         "imageDigest"
     ].endswith(st["pin"].split("@")[1])
-    g(
-        "run",
-        "services",
-        "add-iam-policy-binding",
-        S,
-        region,
-        "--role=roles/run.invoker",
-        "--member=user:" + owner,
-    )
+    assert not policy()
     if st.get("verified") and st["verified"] != st["candidate"]:
+        try:
+            verify(owner, st["candidate"])
+        except Exception:
+            g("run", "services", "update-traffic", S, region, "--remove-tags=r32-check")
+            st["deployed"] = None
+            save(st)
+            raise
         g(
             "run",
             "services",
@@ -413,8 +468,14 @@ def resume(a, owner):
             S,
             region,
             "--to-revisions=" + st["candidate"] + "=100",
+            "--remove-tags=r32-check",
         )
-    verify(owner)
+    try:
+        verify(owner)
+    except Exception:
+        if st.get("verified") != st["candidate"]:
+            rollback(owner)
+        raise
     if st.get("verified") != st["candidate"]:
         st.update(previous=st.get("verified"), verified=st["candidate"])
         save(st)
@@ -431,6 +492,13 @@ def rollback(owner):
         else st.get("verified")
     )
     if old:
+        assert not policy() and old.startswith(S + "-")
+        assert (
+            get("run", "revisions", "describe", old, region)["metadata"]["labels"][
+                "serving.knative.dev/service"
+            ]
+            == S
+        )
         g(
             "run",
             "services",
@@ -468,4 +536,6 @@ if __name__ == "__main__":
         rollback(owner)
     elif action == "verify":
         verify(owner)
+        subprocess.run([sys.executable, "scripts/gcp_r32/audit.py"], check=True)
+        subprocess.run([sys.executable, "scripts/gcp_r32/results.py"], check=True)
         sys.exit("BLOCKED browser and acceptance evidence required")
