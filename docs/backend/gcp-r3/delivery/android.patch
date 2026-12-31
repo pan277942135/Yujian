@@ -1,0 +1,39 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -196,4 +196,6 @@
+     buildTypes {
+         debug {
++            require(!v101Qa) { "R3 integration uses its own application ID" }
++            applicationIdSuffix = ".r3test"
+             if (v101Qa) {
+                 applicationIdSuffix = ".v101qa"
+--- a/application-core/src/main/java/com/yujian/ai/catches/CatchRepository.kt
++++ b/application-core/src/main/java/com/yujian/ai/catches/CatchRepository.kt
+@@ -247,11 +247,20 @@
+ 
+     suspend fun listCatches(token: String, limit: Int = 100): List<RemoteCatch> = withContext(Dispatchers.IO) {
+-        val response = jsonArray("/api/v1/catches?limit=${limit.coerceIn(1, 100)}", token)
+-        (0 until response.length()).map {
+-            val item = response.getJSONObject(it)
+-            if (item.isNull("id") || item.optString("id").isBlank() ||
+-                (item.isNull("species_id") && item.isNull("species_name"))) throw IOException("鱼获列表条目格式无效")
+-            parseCatch(item)
+-        }
++        val pageSize = limit.coerceIn(1, 100)
++        val result = linkedMapOf<String, RemoteCatch>()
++        var offset = 0
++        while (true) {
++            val page = jsonArray("/api/v1/catches?limit=$pageSize&offset=$offset", token)
++            for (index in 0 until page.length()) {
++                val item = page.getJSONObject(index)
++                if (item.isNull("id") || item.optString("id").isBlank() ||
++                    (item.isNull("species_id") && item.isNull("species_name"))) throw IOException("鱼获列表条目格式无效")
++                val record = parseCatch(item)
++                if (result.put(record.id, record) != null) throw IOException("鱼获分页已变化，请重试")
++            }
++            if (page.length() < pageSize) break
++            offset += page.length()
++        }
++        result.values.toList()
+     }
+ 

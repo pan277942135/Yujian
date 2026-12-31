@@ -53,7 +53,7 @@ def get_db():
         db.close()
 
 
-def init_db():
+def init_db(*, seed_assets=True):
     from app import models  # noqa: F401
     from app import fish_knowledge  # noqa: F401
     from app.platform import models as platform_models  # noqa: F401
@@ -69,6 +69,8 @@ def init_db():
     _ensure_bside_asset_registry_columns()
     _ensure_account_privacy_columns()
     _ensure_training_eligibility_columns()
+    if not seed_assets:
+        return
     from app.platform.services.bside_assets import seed_bside_asset_registry
 
     seed_db = SessionLocal()
@@ -432,6 +434,9 @@ def _ensure_user_catch_columns() -> None:
     if not inspector.has_table("fish_catches"):
         return
     existing = {column["name"] for column in inspector.get_columns("fish_catches")}
+    if "deleted_at" not in existing:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE fish_catches ADD COLUMN deleted_at TIMESTAMP WITH TIME ZONE")
     additions = {
         "image_object_name": "TEXT",
         "length_cm": "DOUBLE PRECISION CHECK (length_cm IS NULL OR (length_cm > 0 AND length_cm <= 1000))",
@@ -527,6 +532,14 @@ def _ensure_account_privacy_columns() -> None:
     if not inspector.has_table("users"):
         return
     existing = {column["name"] for column in inspector.get_columns("users")}
+    with engine.begin() as connection:
+        for key, definition in (
+            ("disabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+            ("token_version", "INTEGER NOT NULL DEFAULT 0"),
+            ("profile_version", "INTEGER NOT NULL DEFAULT 1"),
+        ):
+            if key not in existing:
+                connection.exec_driver_sql(f'ALTER TABLE users ADD COLUMN "{key}" {definition}')
     if "avatar_object_name" not in existing:
         with engine.begin() as connection:
             connection.exec_driver_sql('ALTER TABLE "users" ADD COLUMN "avatar_object_name" TEXT')

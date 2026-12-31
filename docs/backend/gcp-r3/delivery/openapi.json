@@ -1,0 +1,2869 @@
+{
+  "components": {
+    "schemas": {
+      "AiModelImprovementOut": {
+        "properties": {
+          "consent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "AiModelImprovementOut",
+        "type": "object"
+      },
+      "AiModelImprovementUpdate": {
+        "properties": {
+          "consent_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Consent Version",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "source": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "consent_version",
+          "source"
+        ],
+        "title": "AiModelImprovementUpdate",
+        "type": "object"
+      },
+      "Body_ingest_app_feedback_api_feedback_ingest_post": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "corrected_species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Species"
+          },
+          "feedback_type": {
+            "title": "Feedback Type",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "predicted_species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Species"
+          },
+          "smoke": {
+            "default": false,
+            "title": "Smoke",
+            "type": "boolean"
+          },
+          "source": {
+            "default": "app",
+            "title": "Source",
+            "type": "string"
+          },
+          "source_event_id": {
+            "title": "Source Event Id",
+            "type": "string"
+          },
+          "user_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Note"
+          }
+        },
+        "required": [
+          "source_event_id",
+          "feedback_type",
+          "file"
+        ],
+        "title": "Body_ingest_app_feedback_api_feedback_ingest_post",
+        "type": "object"
+      },
+      "Body_update_avatar_api_v1_me_avatar_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_update_avatar_api_v1_me_avatar_post",
+        "type": "object"
+      },
+      "Body_upload_catch_image_api_v1_catches_upload_image_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_upload_catch_image_api_v1_catches_upload_image_post",
+        "type": "object"
+      },
+      "Body_upload_inference_asset_api_v1_inference_upload_post": {
+        "properties": {
+          "crop": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crop"
+          },
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "Image",
+            "type": "string"
+          },
+          "record": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "Record",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "image"
+        ],
+        "title": "Body_upload_inference_asset_api_v1_inference_upload_post",
+        "type": "object"
+      },
+      "BsideJobOut": {
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "result_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Uri"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "BsideJobOut",
+        "type": "object"
+      },
+      "CardOut": {
+        "properties": {
+          "asset_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Version Id"
+          },
+          "card_type": {
+            "title": "Card Type",
+            "type": "string"
+          },
+          "content": {
+            "additionalProperties": true,
+            "title": "Content",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "publication_source": {
+            "default": "LEGACY_CARD",
+            "title": "Publication Source",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "species_id",
+          "card_type",
+          "type",
+          "title",
+          "image_url",
+          "description",
+          "content",
+          "sort_order",
+          "status"
+        ],
+        "title": "CardOut",
+        "type": "object"
+      },
+      "CatchCapabilitiesOut": {
+        "properties": {
+          "idempotency_keys": {
+            "title": "Idempotency Keys",
+            "type": "boolean"
+          },
+          "lookup_by_client_record_id": {
+            "title": "Lookup By Client Record Id",
+            "type": "boolean"
+          },
+          "metadata_version": {
+            "title": "Metadata Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metadata_version",
+          "idempotency_keys",
+          "lookup_by_client_record_id"
+        ],
+        "title": "CatchCapabilitiesOut",
+        "type": "object"
+      },
+      "CatchCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "captured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "classifier_result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Result"
+          },
+          "client_record_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Record Id"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "detector_result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detector Result"
+          },
+          "image_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Upload Id"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "length_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Cm"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "model_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model Version",
+            "type": "string"
+          },
+          "species_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Species Id",
+            "type": "string"
+          },
+          "species_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Species Name",
+            "type": "string"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          }
+        },
+        "required": [
+          "species_id",
+          "species_name",
+          "confidence",
+          "model_version"
+        ],
+        "title": "CatchCreate",
+        "type": "object"
+      },
+      "CatchCreateResponse": {
+        "properties": {
+          "catch": {
+            "$ref": "#/components/schemas/CatchOut"
+          },
+          "catch_id": {
+            "title": "Catch Id",
+            "type": "string"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "catch_id",
+          "saved",
+          "catch"
+        ],
+        "title": "CatchCreateResponse",
+        "type": "object"
+      },
+      "CatchOut": {
+        "properties": {
+          "bside_status": {
+            "default": "NONE",
+            "title": "Bside Status",
+            "type": "string"
+          },
+          "bside_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bside Uri"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "client_record_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Record Id"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "length_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Cm"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          },
+          "species_name": {
+            "title": "Species Name",
+            "type": "string"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          }
+        },
+        "required": [
+          "id",
+          "image_url",
+          "species_id",
+          "species_name",
+          "confidence",
+          "model_version",
+          "captured_at",
+          "created_at"
+        ],
+        "title": "CatchOut",
+        "type": "object"
+      },
+      "CatchStatisticsOut": {
+        "properties": {
+          "recent_species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Species"
+          },
+          "record_days": {
+            "title": "Record Days",
+            "type": "integer"
+          },
+          "species_count": {
+            "title": "Species Count",
+            "type": "integer"
+          },
+          "top_species": {
+            "items": {
+              "$ref": "#/components/schemas/SpeciesCount"
+            },
+            "title": "Top Species",
+            "type": "array"
+          },
+          "total_catches": {
+            "title": "Total Catches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_days",
+          "total_catches",
+          "species_count",
+          "top_species",
+          "recent_species"
+        ],
+        "title": "CatchStatisticsOut",
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "ChangePasswordResponse": {
+        "properties": {
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "ChangePasswordResponse",
+        "type": "object"
+      },
+      "FishingOut": {
+        "properties": {
+          "bait": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bait",
+            "type": "array"
+          },
+          "method": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Method",
+            "type": "array"
+          },
+          "season": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Season",
+            "type": "array"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "water_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Layer"
+          }
+        },
+        "required": [
+          "species_id",
+          "water_layer",
+          "season",
+          "bait",
+          "method",
+          "summary"
+        ],
+        "title": "FishingOut",
+        "type": "object"
+      },
+      "GalleryImageOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "url",
+          "title",
+          "order"
+        ],
+        "title": "GalleryImageOut",
+        "type": "object"
+      },
+      "GalleryOut": {
+        "properties": {
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/GalleryImageOut"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "species_id",
+          "images"
+        ],
+        "title": "GalleryOut",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "properties": {
+          "password": {
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "token_type": {
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          }
+        },
+        "required": [
+          "access_token",
+          "user"
+        ],
+        "title": "LoginResponse",
+        "type": "object"
+      },
+      "PrivacyOut": {
+        "properties": {
+          "ai_model_improvement": {
+            "$ref": "#/components/schemas/AiModelImprovementOut"
+          }
+        },
+        "required": [
+          "ai_model_improvement"
+        ],
+        "title": "PrivacyOut",
+        "type": "object"
+      },
+      "ProfileOut": {
+        "properties": {
+          "body_shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Shape"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "food": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food"
+          },
+          "habitat": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Habitat",
+            "type": "array"
+          },
+          "season": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Season",
+            "type": "array"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "species_id",
+          "body_shape",
+          "features",
+          "habitat",
+          "food",
+          "season"
+        ],
+        "title": "ProfileOut",
+        "type": "object"
+      },
+      "ProfileUpdateRequest": {
+        "properties": {
+          "nickname": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Nickname",
+            "type": "string"
+          },
+          "profile_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Version"
+          }
+        },
+        "required": [
+          "nickname"
+        ],
+        "title": "ProfileUpdateRequest",
+        "type": "object"
+      },
+      "Receipt": {
+        "properties": {
+          "db_reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db Reachable"
+          },
+          "duplicate": {
+            "default": false,
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "gcs_write_delete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gcs Write Delete"
+          },
+          "smoke": {
+            "default": false,
+            "title": "Smoke",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "Receipt",
+        "type": "object"
+      },
+      "RegisterRequest": {
+        "properties": {
+          "nickname": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Nickname",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password",
+          "nickname"
+        ],
+        "title": "RegisterRequest",
+        "type": "object"
+      },
+      "RegisterResponse": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username"
+        ],
+        "title": "RegisterResponse",
+        "type": "object"
+      },
+      "SimilarityOut": {
+        "properties": {
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          },
+          "similar_species_id": {
+            "title": "Similar Species Id",
+            "type": "string"
+          },
+          "similar_species_name_cn": {
+            "title": "Similar Species Name Cn",
+            "type": "string"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "species_id",
+          "similar_species_id",
+          "similar_species_name_cn",
+          "difference"
+        ],
+        "title": "SimilarityOut",
+        "type": "object"
+      },
+      "SpeciesCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "species": {
+            "title": "Species",
+            "type": "string"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "species_id",
+          "species",
+          "count"
+        ],
+        "title": "SpeciesCount",
+        "type": "object"
+      },
+      "SpeciesDetailOut": {
+        "properties": {
+          "fishing": {
+            "$ref": "#/components/schemas/FishingOut"
+          },
+          "gallery": {
+            "$ref": "#/components/schemas/GalleryOut"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileOut"
+          },
+          "similarity": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarityOut"
+            },
+            "title": "Similarity",
+            "type": "array"
+          },
+          "species": {
+            "$ref": "#/components/schemas/SpeciesOut"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/VideoOut"
+            },
+            "title": "Videos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "species",
+          "gallery",
+          "profile",
+          "fishing",
+          "videos",
+          "similarity"
+        ],
+        "title": "SpeciesDetailOut",
+        "type": "object"
+      },
+      "SpeciesFullDetailOut": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardOut"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "cover": {
+            "additionalProperties": true,
+            "title": "Cover",
+            "type": "object"
+          },
+          "cover_assets": {
+            "additionalProperties": true,
+            "title": "Cover Assets",
+            "type": "object"
+          },
+          "cover_hero_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Hero Image"
+          },
+          "cover_hero_status": {
+            "default": "MISSING",
+            "title": "Cover Hero Status",
+            "type": "string"
+          },
+          "cover_hero_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Hero Version Id"
+          },
+          "dynamic": {
+            "additionalProperties": true,
+            "title": "Dynamic",
+            "type": "object"
+          },
+          "fishing": {
+            "$ref": "#/components/schemas/FishingOut"
+          },
+          "gallery": {
+            "$ref": "#/components/schemas/GalleryOut"
+          },
+          "knowledge": {
+            "additionalProperties": true,
+            "title": "Knowledge",
+            "type": "object"
+          },
+          "knowledge_assets": {
+            "additionalProperties": true,
+            "title": "Knowledge Assets",
+            "type": "object"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileOut"
+          },
+          "publication_conflicts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Publication Conflicts",
+            "type": "array"
+          },
+          "similarity": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarityOut"
+            },
+            "title": "Similarity",
+            "type": "array"
+          },
+          "species": {
+            "$ref": "#/components/schemas/SpeciesOut"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/VideoOut"
+            },
+            "title": "Videos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "species",
+          "gallery",
+          "profile",
+          "fishing",
+          "videos",
+          "similarity",
+          "cover",
+          "cards",
+          "knowledge",
+          "dynamic"
+        ],
+        "title": "SpeciesFullDetailOut",
+        "type": "object"
+      },
+      "SpeciesListItem": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "cover_hero_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Hero Image"
+          },
+          "cover_hero_status": {
+            "default": "MISSING",
+            "title": "Cover Hero Status",
+            "type": "string"
+          },
+          "cover_hero_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Hero Version Id"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name_cn": {
+            "title": "Name Cn",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name_cn",
+          "category",
+          "cover_image",
+          "summary"
+        ],
+        "title": "SpeciesListItem",
+        "type": "object"
+      },
+      "SpeciesOut": {
+        "properties": {
+          "alias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alias",
+            "type": "array"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family"
+          },
+          "genus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genus"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name_cn": {
+            "title": "Name Cn",
+            "type": "string"
+          },
+          "scientific_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scientific Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name_cn",
+          "alias",
+          "scientific_name",
+          "category",
+          "family",
+          "genus",
+          "summary",
+          "status",
+          "cover_image"
+        ],
+        "title": "SpeciesOut",
+        "type": "object"
+      },
+      "UploadedImageOut": {
+        "properties": {
+          "image_upload_id": {
+            "title": "Image Upload Id",
+            "type": "string"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_upload_id",
+          "image_url"
+        ],
+        "title": "UploadedImageOut",
+        "type": "object"
+      },
+      "UserOut": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "profile_version": {
+            "title": "Profile Version",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_version",
+          "id",
+          "username",
+          "nickname"
+        ],
+        "title": "UserOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VideoOut": {
+        "properties": {
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "species_id": {
+            "title": "Species Id",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "video_url": {
+            "title": "Video Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "species_id",
+          "title",
+          "type",
+          "cover_url",
+          "video_url",
+          "duration",
+          "tags"
+        ],
+        "title": "VideoOut",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "in": "header",
+        "name": "X-YuJian-Ingest-Key",
+        "type": "apiKey"
+      },
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "YuJian Mobile",
+    "version": "3.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/feedback/ingest": {
+      "post": {
+        "description": "Ingest one App feedback event plus its user-provided catch image.\n\nNormal requests persist the image in GCS and create an idempotent FeedbackEvent.\n``smoke=true`` is reserved for authenticated UAT deployment checks: it performs\nthe same multipart/image validation, writes a temporary GCS object, verifies DB\nconnectivity, then deletes the object without creating a feedback event.",
+        "operationId": "ingest_app_feedback_api_feedback_ingest_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_app_feedback_api_feedback_ingest_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Ingest App Feedback"
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "operationId": "change_password_api_v1_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "app-auth"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "app-auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register",
+        "tags": [
+          "app-auth"
+        ]
+      }
+    },
+    "/api/v1/catches": {
+      "get": {
+        "operationId": "list_catches_api_v1_catches_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CatchOut"
+                  },
+                  "title": "Response List Catches Api V1 Catches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Catches",
+        "tags": [
+          "user-catches"
+        ]
+      },
+      "post": {
+        "operationId": "create_catch_api_v1_catches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatchCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Catch",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/by-client-record/{client_record_id}": {
+      "get": {
+        "description": "Resolve an idempotent client save/migration key for crash recovery.",
+        "operationId": "get_catch_by_client_record_id_api_v1_catches_by_client_record__client_record_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_record_id",
+            "required": true,
+            "schema": {
+              "title": "Client Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Catch By Client Record Id",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/capabilities": {
+      "get": {
+        "operationId": "catch_capabilities_api_v1_catches_capabilities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchCapabilitiesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Catch Capabilities",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/statistics": {
+      "get": {
+        "operationId": "catch_statistics_api_v1_catches_statistics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchStatisticsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Catch Statistics",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/upload-image": {
+      "post": {
+        "operationId": "upload_catch_image_api_v1_catches_upload_image_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_catch_image_api_v1_catches_upload_image_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedImageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Catch Image",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/uploads/{upload_id}/media": {
+      "get": {
+        "operationId": "get_uploaded_catch_image_api_v1_catches_uploads__upload_id__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Uploaded Catch Image",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/{catch_id}": {
+      "delete": {
+        "operationId": "delete_catch_api_v1_catches__catch_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catch_id",
+            "required": true,
+            "schema": {
+              "title": "Catch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Catch",
+        "tags": [
+          "user-catches"
+        ]
+      },
+      "get": {
+        "operationId": "get_catch_api_v1_catches__catch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catch_id",
+            "required": true,
+            "schema": {
+              "title": "Catch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Catch",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/{catch_id}/bside": {
+      "post": {
+        "description": "Create one durable B-side job, or return the in-flight one on repeats.",
+        "operationId": "create_bside_job_api_v1_catches__catch_id__bside_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catch_id",
+            "required": true,
+            "schema": {
+              "title": "Catch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BsideJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Bside Job",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/{catch_id}/bside-media": {
+      "get": {
+        "operationId": "get_bside_result_api_v1_catches__catch_id__bside_media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catch_id",
+            "required": true,
+            "schema": {
+              "title": "Catch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Bside Result",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/{catch_id}/bside-status": {
+      "get": {
+        "operationId": "get_bside_status_api_v1_catches__catch_id__bside_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catch_id",
+            "required": true,
+            "schema": {
+              "title": "Catch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BsideJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Bside Status",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/catches/{catch_id}/media": {
+      "get": {
+        "operationId": "get_catch_image_api_v1_catches__catch_id__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catch_id",
+            "required": true,
+            "schema": {
+              "title": "Catch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Catch Image",
+        "tags": [
+          "user-catches"
+        ]
+      }
+    },
+    "/api/v1/fish/gallery/{image_id}/media": {
+      "get": {
+        "operationId": "get_gallery_media_api_v1_fish_gallery__image_id__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "title": "Image Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Gallery Media",
+        "tags": [
+          "fish-knowledge"
+        ]
+      }
+    },
+    "/api/v1/fish/knowledge-media/{species_id}/{asset_type}/{asset_key}": {
+      "get": {
+        "description": "Serve a managed cover/card image without adding a media table.",
+        "operationId": "get_knowledge_media_api_v1_fish_knowledge_media__species_id___asset_type___asset_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "species_id",
+            "required": true,
+            "schema": {
+              "title": "Species Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_type",
+            "required": true,
+            "schema": {
+              "title": "Asset Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_key",
+            "required": true,
+            "schema": {
+              "title": "Asset Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge Media",
+        "tags": [
+          "fish-knowledge"
+        ]
+      }
+    },
+    "/api/v1/fish/species": {
+      "get": {
+        "operationId": "list_fish_species_api_v1_fish_species_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SpeciesListItem"
+                  },
+                  "title": "Response List Fish Species Api V1 Fish Species Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Fish Species",
+        "tags": [
+          "fish-knowledge"
+        ]
+      }
+    },
+    "/api/v1/fish/species/{species_id}": {
+      "get": {
+        "operationId": "get_fish_species_api_v1_fish_species__species_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "species_id",
+            "required": true,
+            "schema": {
+              "title": "Species Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeciesDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fish Species",
+        "tags": [
+          "fish-knowledge"
+        ]
+      }
+    },
+    "/api/v1/fish/species/{species_id}/detail": {
+      "get": {
+        "operationId": "get_fish_species_full_detail_api_v1_fish_species__species_id__detail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "species_id",
+            "required": true,
+            "schema": {
+              "title": "Species Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeciesFullDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fish Species Full Detail",
+        "tags": [
+          "fish-knowledge"
+        ]
+      }
+    },
+    "/api/v1/inference/upload": {
+      "post": {
+        "operationId": "upload_inference_asset_api_v1_inference_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_inference_asset_api_v1_inference_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Upload Inference Asset"
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "get_profile_api_v1_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Profile",
+        "tags": [
+          "app-profile-privacy"
+        ]
+      }
+    },
+    "/api/v1/me/avatar": {
+      "post": {
+        "operationId": "update_avatar_api_v1_me_avatar_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_update_avatar_api_v1_me_avatar_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Avatar",
+        "tags": [
+          "app-profile-privacy"
+        ]
+      }
+    },
+    "/api/v1/me/avatar/media": {
+      "get": {
+        "operationId": "get_avatar_media_api_v1_me_avatar_media_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Avatar Media",
+        "tags": [
+          "app-profile-privacy"
+        ]
+      }
+    },
+    "/api/v1/me/privacy": {
+      "get": {
+        "operationId": "get_privacy_api_v1_me_privacy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Privacy",
+        "tags": [
+          "app-profile-privacy"
+        ]
+      }
+    },
+    "/api/v1/me/privacy/ai-model-improvement": {
+      "put": {
+        "operationId": "set_ai_model_improvement_api_v1_me_privacy_ai_model_improvement_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiModelImprovementUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Ai Model Improvement",
+        "tags": [
+          "app-profile-privacy"
+        ]
+      }
+    },
+    "/api/v1/me/profile": {
+      "patch": {
+        "operationId": "update_profile_api_v1_me_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Profile",
+        "tags": [
+          "app-profile-privacy"
+        ]
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "operationId": "get_profile_api_v1_users_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Profile"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    }
+  }
+}

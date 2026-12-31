@@ -64,7 +64,7 @@ def _content_type(file: UploadFile, data: bytes) -> str:
     if guessed in ALLOWED_CONTENT_TYPES:
         return guessed
     try:
-        with Image.open(io.BytesIO(data)) as source:
+        with Image.open(io.BytesIO(data), formats=("JPEG","PNG","WEBP")) as source:
             format_name = (source.format or "").upper()
     except Exception:
         format_name = ""
@@ -167,13 +167,15 @@ def _inspect_image(data: bytes, expected: dict[str, Any] | None = None) -> tuple
     if not data:
         raise InferenceContractError("image is empty")
     try:
-        with Image.open(io.BytesIO(data)) as source:
+        with Image.open(io.BytesIO(data), formats=("JPEG","PNG","WEBP")) as source:
+            if source.width * source.height > MAX_IMAGE_PIXELS:
+                raise InferenceContractError("image dimensions are too large")
+            image_format = source.format
             source = ImageOps.exif_transpose(source)
             width, height = source.size
             if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
                 raise InferenceContractError("image dimensions are invalid or too large")
-            image_format = (source.format or "JPEG").upper()
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise InferenceContractError("image must be JPEG, PNG, or WEBP") from exc
     if expected:
         try:

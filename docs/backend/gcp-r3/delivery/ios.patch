@@ -1,0 +1,37 @@
+--- a/project.yml
++++ b/project.yml
+@@ -35,5 +35,6 @@
+         SWIFT_OBJC_BRIDGING_HEADER: NativeSupport/YujianApp-Bridging-Header.h
+         HEADER_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/Native/include
+-        PRODUCT_BUNDLE_IDENTIFIER: com.yujian.ai.ios
++        PRODUCT_BUNDLE_IDENTIFIER: com.yujian.ai.ios.r3test
++        YUJIAN_R3_URL: https://r3.invalid
+         PRODUCT_NAME: 渔见 AI
+         PRODUCT_MODULE_NAME: YujianApp
+--- a/YujianApp/Info.plist
++++ b/YujianApp/Info.plist
+@@ -22,5 +22,5 @@
+ 	<string>渔见 AI 使用相机拍摄鱼获照片，供识鱼和记录鱼获。</string>
+ 	<key>YUJIAN_FISH_KNOWLEDGE_BASE_URL</key>
+-	<string>https://81.71.1.11</string>
++	<string>$(YUJIAN_R3_URL)</string>
+ 	<key>YUJIAN_RECOGNITION_CANDIDATE_ADMISSION</key>
+ 	<string>$(YUJIAN_RECOGNITION_CANDIDATE_ADMISSION)</string>
+--- a/YujianApp/Features/Catches/YujianAccountAPI.swift
++++ b/YujianApp/Features/Catches/YujianAccountAPI.swift
+@@ -355,5 +355,5 @@
+ 
+ enum AccountTokenKeychain {
+-    private static let service = "com.yujian.ai.ios.account"
++    private static let service = "com.yujian.ai.ios.r3test.account"
+     private static let account = "access-token"
+ 
+--- a/YujianApp/Features/Guide/FishKnowledgeClient.swift
++++ b/YujianApp/Features/Guide/FishKnowledgeClient.swift
+@@ -11,5 +11,5 @@
+             return configuredURL
+         }
+-        return URL(string: "https://81.71.1.11")!
++        return URL(string: "https://r3.invalid")!
+     }()
+ }

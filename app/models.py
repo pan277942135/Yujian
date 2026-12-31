@@ -52,6 +52,9 @@ class AppUser(Base):
     username = Column(String(64), nullable=False, unique=True, index=True)
     password_hash = Column(String(255), nullable=False)
     nickname = Column(String(64), nullable=False)
+    disabled = Column(Boolean, nullable=False, default=False, server_default="false")
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
+    profile_version = Column(Integer, nullable=False, default=1, server_default="1")
     avatar_url = Column(Text)
     # The object name stays server-side.  The App receives only its
     # authenticated media gateway URL, never a bucket path or public GCS URL.
@@ -126,6 +129,7 @@ class FishCatch(Base):
     story = Column(Text)
     metadata_version = Column(Integer, nullable=False, default=0, server_default="0")
     client_record_id = Column(String(128))
+    deleted_at = Column(DateTime(timezone=True))
     captured_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
     # The record remains the product-facing source of truth; the job stores

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import uuid
 from datetime import datetime, timezone
@@ -15,7 +16,7 @@ from fastapi.responses import Response
 from google.cloud import storage
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -111,6 +112,7 @@ class BsideJobOut(BaseModel):
 
 
 class CatchStatisticsOut(BaseModel):
+    record_days: int
     total_catches: int
     species_count: int
     top_species: list[SpeciesCount]
@@ -118,9 +120,9 @@ class CatchStatisticsOut(BaseModel):
 
 
 class CatchCapabilitiesOut(BaseModel):
-    metadata_version: int = 1
-    idempotency_keys: bool = True
-    lookup_by_client_record_id: bool = True
+    metadata_version: int
+    idempotency_keys: bool
+    lookup_by_client_record_id: bool
 
 
 def _upload_object_name(user_id: str, upload_id: str, suffix: str) -> str:
@@ -153,15 +155,15 @@ async def _read_image(file: UploadFile) -> tuple[bytes, str, str]:
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="图片不能超过 25MB")
     try:
-        with Image.open(io.BytesIO(data)) as image:
-            oriented = ImageOps.exif_transpose(image)
-            width, height = oriented.size
+        with Image.open(io.BytesIO(data), formats=("JPEG","PNG","WEBP")) as image:
+            width, height = image.size
             if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
                 raise HTTPException(status_code=400, detail="图片尺寸无效或过大")
+            ImageOps.exif_transpose(image)
             detected_format = (image.format or "").upper()
     except HTTPException:
         raise
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise HTTPException(status_code=400, detail="仅支持 JPEG、PNG、WEBP 图片") from exc
     media_type = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}.get(detected_format)
     if media_type is None:
@@ -210,6 +212,18 @@ def _same_idempotent_request(
     location: str | None,
     story: str | None,
 ) -> bool:
+    if row.deleted_at:
+        return False
+    # A lost acknowledgement can be retried without image or diagnostic fields.
+    # An explicitly supplied different valid upload must never rebind a catch.
+    if payload.image_url or (payload.image_upload_id and re.fullmatch(r"[a-fA-F0-9-]{36}", payload.image_upload_id)):
+        if PurePosixPath(row.image_object_name).stem != _resolve_upload_id(payload):
+            return False
+    for key in ("detector_result", "classifier_result"):
+        if key in payload.model_fields_set:
+            stored = getattr(row, key + "_json")
+            if (json.loads(stored) if stored else None) != (getattr(payload, key) or None):
+                return False
     if not (
         row.species_id == payload.species_id
         and row.species_name == payload.species_name
@@ -226,9 +240,9 @@ def _same_idempotent_request(
     actual = row.captured_at
     expected = payload.captured_at
     if actual.tzinfo is None and expected.tzinfo is not None:
-        actual = actual.replace(tzinfo=expected.tzinfo)
+        actual = actual.replace(tzinfo=timezone.utc)
     elif expected.tzinfo is None and actual.tzinfo is not None:
-        expected = expected.replace(tzinfo=actual.tzinfo)
+        expected = expected.replace(tzinfo=timezone.utc)
     elif actual.tzinfo is None and expected.tzinfo is None:
         actual = actual.replace(tzinfo=timezone.utc)
         expected = expected.replace(tzinfo=timezone.utc)
@@ -302,6 +316,12 @@ async def upload_catch_image(
 @router.get("/uploads/{upload_id}/media")
 def get_uploaded_catch_image(upload_id: str, user: AppUser = Depends(get_current_user)) -> Response:
     upload_id = _safe_upload_id(upload_id)
+    session = inspect(user).session
+    if session and session.scalar(select(FishCatch.id).where(
+        FishCatch.user_id == user.id, FishCatch.deleted_at.is_not(None),
+        FishCatch.image_object_name.in_([_upload_object_name(user.id, upload_id, suffix)
+                                       for suffix in IMAGE_CONTENT_TYPES.values()]))):
+        raise HTTPException(404, "上传图片不存在")
     try:
         _client, blob = _find_uploaded_blob(user, upload_id)
         content = blob.download_as_bytes(timeout=120, retry=DOWNLOAD_RETRY)
@@ -356,6 +376,16 @@ def create_catch(
         _client, blob = _find_uploaded_blob(user, upload_id)
     except HTTPException:
         raise
+    # Serialize binding over the owner's row, including concurrent different keys.
+    db.execute(select(AppUser.id).where(AppUser.id == user.id).with_for_update())
+    bound = db.scalar(select(FishCatch).where(FishCatch.user_id == user.id,
+                                              FishCatch.image_object_name == blob.name))
+    if bound:
+        if payload.client_record_id and bound.client_record_id == payload.client_record_id and _same_idempotent_request(
+            bound, payload, length_cm, weight_kg, location, story
+        ):
+            return CatchCreateResponse(catch_id=bound.id, saved=True, catch=_catch_out(bound))
+        raise HTTPException(409, "该上传已绑定鱼获")
     catch_id = str(uuid.uuid4())
     captured_at = payload.captured_at or utcnow()
     if captured_at.tzinfo is None:
@@ -377,7 +407,7 @@ def create_catch(
         story=story or None,
         metadata_version=1,
         client_record_id=payload.client_record_id,
-        captured_at=captured_at,
+        captured_at=captured_at.astimezone(timezone.utc),
     )
     db.add(row)
     try:
@@ -395,6 +425,8 @@ def create_catch(
                 existing, payload, length_cm, weight_kg, location, story
             ):
                 return CatchCreateResponse(catch_id=existing.id, saved=True, catch=_catch_out(existing))
+            if existing is not None:
+                raise HTTPException(409, "该客户端记录标识已用于不同鱼获数据")
         raise
     db.refresh(row)
     return CatchCreateResponse(catch_id=row.id, saved=True, catch=_catch_out(row))
@@ -403,15 +435,16 @@ def create_catch(
 @router.get("", response_model=list[CatchOut])
 def list_catches(
     limit: int = 50,
+    offset: int = 0,
     user: AppUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[CatchOut]:
     safe_limit = min(max(limit, 1), 100)
     rows = db.scalars(
         select(FishCatch)
-        .where(FishCatch.user_id == user.id)
-        .order_by(desc(FishCatch.captured_at), desc(FishCatch.created_at))
-        .limit(safe_limit)
+        .where(FishCatch.user_id == user.id, FishCatch.deleted_at.is_(None))
+        .order_by(desc(FishCatch.captured_at), desc(FishCatch.created_at), desc(FishCatch.id))
+        .offset(max(0, offset)).limit(safe_limit)
     ).all()
     return [_catch_out(row) for row in rows]
 
@@ -421,24 +454,30 @@ def catch_statistics(
     user: AppUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CatchStatisticsOut:
-    total = db.scalar(select(func.count()).select_from(FishCatch).where(FishCatch.user_id == user.id)) or 0
+    total = db.scalar(select(func.count()).select_from(FishCatch).where(FishCatch.user_id == user.id, FishCatch.deleted_at.is_(None))) or 0
     species_count = db.scalar(
-        select(func.count(func.distinct(FishCatch.species_id))).where(FishCatch.user_id == user.id)
+        select(func.count(func.distinct(FishCatch.species_id))).where(FishCatch.user_id == user.id, FishCatch.deleted_at.is_(None))
     ) or 0
     top_rows = db.execute(
         select(FishCatch.species_id, FishCatch.species_name, func.count().label("count"))
-        .where(FishCatch.user_id == user.id)
+        .where(FishCatch.user_id == user.id, FishCatch.deleted_at.is_(None))
         .group_by(FishCatch.species_id, FishCatch.species_name)
         .order_by(desc(func.count()), FishCatch.species_name)
         .limit(3)
     ).all()
     recent = db.scalar(
         select(FishCatch.species_name)
-        .where(FishCatch.user_id == user.id)
-        .order_by(desc(FishCatch.captured_at), desc(FishCatch.created_at))
+        .where(FishCatch.user_id == user.id, FishCatch.deleted_at.is_(None))
+        .order_by(desc(FishCatch.captured_at), desc(FishCatch.created_at), desc(FishCatch.id))
         .limit(1)
     )
+    local_day = (func.date(func.timezone("Asia/Shanghai", FishCatch.captured_at))
+                 if db.get_bind().dialect.name == "postgresql"
+                 else func.date(FishCatch.captured_at, "+8 hours"))
+    days = db.scalar(select(func.count(func.distinct(local_day))).where(
+        FishCatch.user_id == user.id, FishCatch.deleted_at.is_(None)))
     return CatchStatisticsOut(
+        record_days=days or 0,
         total_catches=int(total),
         species_count=int(species_count),
         top_species=[SpeciesCount(species_id=row.species_id, species=row.species_name, count=int(row.count)) for row in top_rows],
@@ -450,9 +489,28 @@ def catch_statistics(
 def catch_capabilities(
     user: AppUser = Depends(get_current_user),
 ) -> CatchCapabilitiesOut:
-    # Authentication prevents exposing unnecessary API surface to anonymous callers.
-    del user
-    return CatchCapabilitiesOut()
+    db = inspect(user).session
+    try:
+        schema = inspect(db.connection())
+        fields = {col["name"] for col in schema.get_columns("fish_catches")}
+        indexes = schema.get_indexes("fish_catches")
+        keys = schema.get_unique_constraints("fish_catches")
+        unique = any(k["column_names"] == ["user_id", "client_record_id"]
+                     for k in keys + [i for i in indexes if i["unique"]])
+        ready = unique and set(FishCatch.__table__.columns.keys()) <= fields
+        bucket = storage.Client().bucket(get_bucket_name())
+        required = {"storage.objects.get", "storage.objects.create"}
+        if ready:
+            ready = required <= set(bucket.test_iam_permissions(list(required), timeout=5, retry=None))
+        if ready and db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy import text
+            ready = bool(db.scalar(text("SELECT has_table_privilege('fish_catches','SELECT') "
+                                        "AND has_table_privilege('fish_catches','INSERT') "
+                                        "AND has_table_privilege('fish_catches','UPDATE')")))
+    except Exception:
+        ready = False
+    return CatchCapabilitiesOut(metadata_version=int(ready), idempotency_keys=ready,
+                                lookup_by_client_record_id=ready)
 
 
 @router.get("/by-client-record/{client_record_id}", response_model=CatchOut)
@@ -470,7 +528,22 @@ def get_catch_by_client_record_id(
     )
     if row is None:
         raise HTTPException(status_code=404, detail="鱼获记录不存在")
+    if row.deleted_at:
+        raise HTTPException(410, "鱼获记录已删除")
     return _catch_out(row)
+
+
+@router.delete("/{catch_id}", status_code=204)
+def delete_catch(catch_id: str, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(FishCatch).where(FishCatch.id == catch_id, FishCatch.user_id == user.id).with_for_update())
+    if row is None:
+        raise HTTPException(404, "鱼获记录不存在")
+    if row.bside_status == "GENERATING":
+        raise HTTPException(409, "B 面任务尚未结束")
+    if not row.deleted_at:
+        row.deleted_at = utcnow()
+        db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/{catch_id}", response_model=CatchOut)
@@ -484,7 +557,7 @@ def get_catch(
 
 def _owned_catch_or_404(catch_id: str, user: AppUser, db: Session) -> FishCatch:
     row = db.get(FishCatch, catch_id)
-    if row is None or row.user_id != user.id:
+    if row is None or row.user_id != user.id or row.deleted_at:
         raise HTTPException(status_code=404, detail="鱼获记录不存在")
     return row
 
@@ -512,6 +585,8 @@ def create_bside_job(
     if row.bside_status == "READY" and row.bside_job_id:
         return BsideJobOut(job_id=row.bside_job_id, status="READY", result_uri=_bside_media_url(row.id))
 
+    if os.environ.get("R3_MOBILE") == "1":
+        raise HTTPException(503, "当前环境未启用 B 面生成")
     job = FishBsideJob(
         id=str(uuid.uuid4()),
         fish_record_id=row.id,
@@ -587,7 +662,7 @@ def get_catch_image(
     db: Session = Depends(get_db),
 ) -> Response:
     row = db.get(FishCatch, catch_id)
-    if row is None or row.user_id != user.id:
+    if row is None or row.user_id != user.id or row.deleted_at:
         raise HTTPException(status_code=404, detail="鱼获图片不存在")
     try:
         client = storage.Client()

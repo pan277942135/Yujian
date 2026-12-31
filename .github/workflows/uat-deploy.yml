@@ -1,13 +1,6 @@
 name: UAT Deploy
 
 on:
-  workflow_run:
-    workflows:
-      - ci
-    types:
-      - completed
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,31 @@
+ID,环境,执行及通过标准,状态,证据,实际结果
+G01,GCP,新项目编号与授权匹配且非旧项目并列明计费范围,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,缺目标 ID 与本机个人授权，未开通任何资源
+G02,GCP,源备份和媒体可读且运行身份仅访问目标资源,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,本机无 CLI 授权，源和运行身份未验证
+G03,本地,备份类型摘要完整性一致且隔离PG15全量恢复无错误,BLOCKED,tests/test_r3_restore.py,断网 PG15 合成备份演练，未取得旧备份
+G04,PG15,空库和历史副本升级后重复运行无重复行且序列正常,BLOCKED,tests/test_r3_restore.py,空库和合成旧库可重跑，真实历史待验
+G05,隔离,用户鱼获鱼鉴计数和关联对账且无未解释差异,BLOCKED,tests/test_r3_restore.py,合成数据有不一致拦截，实际对账缺源
+G06,GCS,对象代次摘要及引用匹配且中断续传无覆盖,BLOCKED,tests/test_r3_restore.py,测试替身验证续传及冲突，无真实 GCS
+G07,隔离,同号异人不合并且腾讯云增量有去留清单,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,仅 GCP 身份映射，腾讯 73 项增量待核
+A01,测试云,登录改密重登正确且旧令牌按策略失效,BLOCKED,tests/test_r3.py,本地改密重登及旧令牌失效通过
+A02,测试云,禁用过期和跨用户请求均不能读取私有资料,BLOCKED,tests/test_r3.py,本地禁用过期和跨账号拒绝通过
+A03,测试云,昵称修改后退出重登及兼容读回一致并测试并发冲突,BLOCKED,tests/test_r3.py,本地并发 200 与 409，兼容回读一致
+A04,测试云,头像上传换图重登回读成功且他人不可读,BLOCKED,tests/test_r3.py,本地头像去元数据及重登回读，换图实桶未测
+A05,测试云,伪造格式超限图片被拒且存储失败保留原图,BLOCKED,tests/test_r3.py,本地伪造超限和存储故障测试通过
+A06,测试云,隐私授权再撤回后重登保持撤回,BLOCKED,tests/test_r3.py,本地授权撤回后重登通过
+B01,测试云,能力开关真实反映不可用依赖且客户端能识别,BLOCKED,scripts/gcp_r3/business.py,本地 IAM 故障降级，Android 三字段已核
+B02,真机,游客两条含图记录登录后完整同步且失败保留本地,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,仅客户端源码核对，游客真机未测
+B03,测试云,同键六次重试只创建一次且丢响应可回查,BLOCKED,scripts/gcp_r3/business.py,本地 PG15 六次提交同一 ID 并回查
+B04,测试云,同键异账号隔离且不同载荷冲突明确,BLOCKED,scripts/gcp_r3/business.py,本地同键换号隔离与冲突 409 通过
+B05,真机,第二设备分页恢复全部照片及记录且换号无泄露,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,本地服务分页已验，第二台设备未测
+B06,测试云,跨午夜与删除后统计天数及列表一致,BLOCKED,scripts/gcp_r3/business.py,本地上海时区跨日及删除后统计一致
+B07,真机,断网重试不丢图且B面状态可恢复,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,历史 B 面状态读取，生成关闭，断网真机未测
+C01,测试云,六槽测试图审核前不可见且无权发布被拒,BLOCKED,tests/test_r3_fish.py,合成六槽和角色隔离本地通过
+C02,测试云,单槽发布不覆盖其他槽位且版本回退可用,BLOCKED,tests/test_r3_fish.py,本地单槽更新撤回和恢复通过
+C03,真机,列表详情新封面一致且缺图兜底缓存更新正确,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,本地列表详情相同，真机缓存未测
+D01,CI,最新客户端契约含反馈推理和媒体实测无未解释差异,NOT_RUN,docs/backend/gcp-r3/delivery/clients.csv,OpenAPI 合同路径无缺失，双端功能不齐，CI 见提交 Checks
+D02,测试云,验证镜像修订和运行身份且管理实验接口不外露,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,本地非 root 镜像导入通过，云端身份未知
+D03,测试云,注入失败后成功回滚并对账新增写入无丢失,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,仅本地冻结探针和事务回滚，云端未演练
+D04,Android,测试包三地址均生效且原有本地记录保留,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,补丁适用，缺 SDK 和正式目标地址
+D05,iOS,登录头像同步鱼鉴共用接口通过,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,补丁适用，缺 Xcode、头像实现及设备
+D06,国内真机,双网络各记录成功率P50和P95并评估可用性,BLOCKED,docs/backend/gcp-r3/delivery/OPERATIONS.md,无大陆双网络样本
+D07,交付,提交链接费用清单残留风险回滚步骤及脱敏证据齐全,NOT_RUN,docs/backend/gcp-r3/delivery/OPERATIONS.md,已交付费用及回滚操作，云证据与真机缺失

@@ -48,6 +48,9 @@ class FakeBucket:
     def __init__(self):
         self.blobs: dict[str, FakeBlob] = {}
 
+    def test_iam_permissions(self, permissions, **kwargs):
+        return permissions
+
     def blob(self, name: str):
         return self.blobs.setdefault(name, FakeBlob(name))
 

@@ -248,6 +248,7 @@ def publish_asset_version(
             if prior.id != version.id:
                 prior.status = "ARCHIVED"
 
+        db.flush()  # Release the previous active slot before restoring an older version.
         if role == "COVER_LIST":
             cover = db.scalar(select(FishSpeciesCover).where(FishSpeciesCover.species_id == species.id))
             if cover is None:

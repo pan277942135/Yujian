@@ -626,7 +626,7 @@ def get_knowledge_media(species_id: str, asset_type: str, asset_key: str, db: Se
     fixed_asset_key = "cover.webp" if normalized_type == "cover" else f"{normalized_type.lower()}.webp"
     if not is_hashed_asset and not is_version_asset and asset_key != fixed_asset_key:
         raise HTTPException(status_code=404, detail="knowledge asset not found")
-    row = load_species_with_knowledge(db, species_id, active_only=False)
+    row = load_species_with_knowledge(db, species_id, active_only=True)
     if row is None:
         raise HTTPException(status_code=404, detail="fish species not found")
     storage_type = "cover" if normalized_type == "cover" else normalized_type.lower()
@@ -672,11 +672,13 @@ def get_knowledge_media(species_id: str, asset_type: str, asset_key: str, db: Se
     elif normalized_type == "cover":
         is_referenced = (
             row.cover is not None
+            and row.cover.status == "ACTIVE"
             and managed_knowledge_asset_url(row.id, "COVER", row.cover.image_url) == expected_url
         )
     elif normalized_type in {"HERO", "IDENTIFICATION", "ECO", "GEAR", "SKILL"}:
         is_referenced = any(
             normalize_card_type(card.card_type) == normalized_type
+            and card.status == "ACTIVE"
             and managed_knowledge_asset_url(row.id, normalized_type, card.image_url) == expected_url
             for card in row.cards
         )

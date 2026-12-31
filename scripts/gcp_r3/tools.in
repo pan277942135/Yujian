@@ -1,0 +1,2 @@
+-r requirements.lock
+cloud-sql-python-connector[pg8000]>=1.18

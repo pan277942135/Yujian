@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import io
+from PIL import Image
 import mimetypes
 import re
 from datetime import datetime, timezone
@@ -80,6 +82,14 @@ async def ingest_app_feedback(
         raise HTTPException(status_code=400, detail="feedback image is empty")
     if len(data) > MAX_FEEDBACK_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="feedback image exceeds 15 MB")
+
+    try:
+        with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width * image.height > 40000000:
+                raise ValueError("dimensions")
+            image.verify()
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(400, "invalid feedback image") from exc
 
     digest = hashlib.sha256(data).hexdigest()
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
