@@ -206,7 +206,10 @@ def client(monkeypatch):
     monkeypatch.setattr(
         legacy,
         "_find_uploaded_blob",
-        lambda user, uid: (None, SimpleNamespace(name=legacy._upload_object_name(user.id, uid, ".jpg"))),
+        lambda user, uid: (
+            None,
+            SimpleNamespace(name=legacy._upload_object_name(user.id, uid, ".jpg"), size=128),
+        ),
     )
     app = FastAPI()
     app.include_router(laboratory_router(database.engine))
@@ -395,7 +398,10 @@ def test_TX5_delete_and_restore(client):
     assert client.get(A + "/groups/" + saved["group_id"], headers=u).json()["state"] == "SILENT"
 
 
-def test_TX6_verified_guest(client):
+def test_TX6_verified_guest(client, monkeypatch):
+    from app import catches_api as legacy
+    from types import SimpleNamespace
+
     u, v = client.auth_for("tx6"), client.auth_for("other")
     payload = body(1, client_record_id="guest_1", origin="IMPORT", import_id="claim")
     assert client.post(C, headers=u, json=payload).status_code == 404
@@ -405,6 +411,18 @@ def test_TX6_verified_guest(client):
             db,
             "INSERT INTO ac.guest(archive_id,source,owner,import_id) VALUES('g1','guest_1','tx6','claim')",
         )
+    with monkeypatch.context() as temporary:
+        temporary.setattr(
+            legacy,
+            "_find_uploaded_blob",
+            lambda user, uid: (
+                None,
+                SimpleNamespace(name=legacy._upload_object_name(user.id, uid, ".jpg"), size=0),
+            ),
+        )
+        failure = client.post(C, headers=u, json=payload)
+        assert failure.status_code == 422 and failure.json()["detail"] == "MEDIA_UNAVAILABLE"
+        assert client.get(C + "/by-client-record/guest_1", headers=u).status_code == 404
     first = client.post(C, headers=u, json=payload).json()
     assert client.post(C, headers=v, json=payload).status_code == 404
     unverified = {
@@ -652,3 +670,51 @@ def test_reject_unverified_time_and_legacy_measure(client):
     with Session.begin() as db:
         fact = one(db, "SELECT data FROM ac.fact WHERE owner='legacy'").data
         assert fact["g"] is None and fact["cm"] is None and fact["city"] is None and fact["water"] is None
+
+
+def test_profile_publication_one_batch_and_rebuild(client):
+    u = client.auth_for("profile")
+    client.post(C, headers=u, json=body(1))
+    drain(Session, "profile")
+    first = client.get(A + "/snapshot", headers=u).json()
+    selection = dict(slot_key="A02/grass_carp", variant_key=None, op_id="wear", profile_revision=0)
+    assert client.put(A + "/representative", headers=u, json=selection).status_code == 200
+    drain(Session, "profile")
+    batches = client.get(A + "/changes", headers=u, params={"cursor": first["cursor"]}).json()["batches"]
+    assert len(batches) == 1
+    assert {r["type"] for r in batches[0]["records"]} == {"profile", "group"}
+    with Session.begin() as db:
+        generation = begin_shadow(db, "profile")
+    assert drain(Session, "profile", shadow=generation) == 2
+    with Session.begin() as db:
+        assert switch(db, "profile", generation)
+    assert client.get(A + "/snapshot", headers=u).json()["representative"]["slot_key"] == "A02/grass_carp"
+    clear = dict(slot_key=None, variant_key=None, op_id="clear", profile_revision=1)
+    assert client.put(A + "/representative", headers=u, json=clear).json()["representative"] is None
+
+
+def test_restore_empty_media_never_reactivates(client, monkeypatch):
+    from app import catches_api as legacy
+    from types import SimpleNamespace
+
+    u = client.auth_for("empty")
+    cid = client.post(C, headers=u, json=body(1)).json()["catch_id"]
+    assert client.delete(C + "/" + cid, headers=u).status_code == 204
+    monkeypatch.setattr(
+        legacy,
+        "_find_uploaded_blob",
+        lambda user, uid: (
+            None,
+            SimpleNamespace(name=legacy._upload_object_name(user.id, uid, ".jpg"), size=0),
+        ),
+    )
+    r = client.post(C + "/" + cid + "/restore", headers=u, json=dict(op_id="restore", base_revision=2))
+    assert r.status_code == 410 and r.json()["detail"] == "MEDIA_UNAVAILABLE"
+    assert client.get(C + "/" + cid, headers=u).status_code == 404
+
+
+def test_reject_synthetic_epoch_from_numeric_day(client):
+    u = client.auth_for("typed_day")
+    p = body(1)
+    p["evidence"]["local_day"] = 0
+    assert client.post(C, headers=u, json=p).status_code == 422

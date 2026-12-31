@@ -417,7 +417,7 @@ def _create_catch(payload: CatchCreate, user: AppUser, db: Session, *, on_insert
     db.add(row)
     try:
         if on_insert:
-            on_insert(row)
+            on_insert(row, blob)
         db.commit()
     except IntegrityError:
         db.rollback()

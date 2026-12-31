@@ -362,3 +362,24 @@ def test_first_edition_and_current_T07_Q06():
     step(rows[0] | {"active": False, "revision": 2}, "DELETE")
     work = state["entities"]["work"]["theme/T07"]
     assert work["first"] == ["2"] and work["current"] == ["2", "3"]
+
+
+def test_new_year_midnight_and_record_beyond_page_one():
+    a = fact(1, "yellow_catfish", "2024-12-31", local_time="23:59", offset_min=480, cm="85")
+    b = fact(2, "chinese_catfish", "2025-01-01", local_time="00:00", offset_min=480)
+    assert "T20" in by_code(a, b)
+    middle = [fact(i, None, None) for i in range(3, 105)]
+    c = fact(105, "yellow_catfish", "2025-01-01", local_time="00:00", offset_min=480, cm="80")
+    assert not {"B01", "B03", "B07"} & by_code(a, b, *middle, c).keys()
+    assert set(by_code(a, b, *middle, c | {"cm": "86"})) & {"B01", "B03", "B07"} == {"B01", "B03"}
+
+
+def test_exact_reunion_limit_and_corrected_previous_record():
+    rows = [fact(i, "grass_carp", day, cm=str(i * 10)) for i, day in enumerate([0, 180, 365, 545], 1)]
+    for code in ("D06", "E07"):
+        assert [e["details"]["limited"] for e in run(*rows) if e["code"] == code] == [False, True, False]
+    first = fact(1, "grass_carp", 0, cm="40")
+    third = fact(2, "grass_carp", 62, cm="50")
+    second = fact(3, "grass_carp", 31, cm="55", origin="BACKFILL")
+    assert by_code(first, third)["B01"]["catch_id"] == "2"
+    assert [e["catch_id"] for e in run(first, third, second) if e["code"] == "B01"] == ["3"]

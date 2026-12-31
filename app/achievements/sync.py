@@ -10,8 +10,8 @@ from app.auth_api import get_current_user
 from app.db import get_db
 from app.models import AppUser
 from .engine import VERSION, ordered
-from .store import append, digest, encode, execute, lock, one, publish, replay
-from .worker import eligible
+from .store import append, digest, encode, execute, lock, one, replay
+from .worker import advance_profile, eligible, finish
 
 sync = APIRouter(prefix="/api/v1/achievements", tags=["achievements"])
 User = Annotated[AppUser, Depends(get_current_user)]
@@ -288,11 +288,15 @@ def representative(body: Representative, user: User, db: Db):
         owner=user.id,
         body=encode(choice) if choice else None,
     )
-    publish(
+    advance_profile(db, user.id, a.generation, entry.seq)
+    display = dict(mode="PROFILE", live=False, event_ids=[], highest={}, representative_changed=True)
+    finish(
         db,
         user.id,
         a.generation,
         entry.seq,
+        entry.group_id,
+        display,
         [
             dict(
                 type="profile",

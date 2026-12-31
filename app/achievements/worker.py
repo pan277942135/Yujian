@@ -202,6 +202,11 @@ def consume(db, owner, *, shadow=None):
     change = one(db, "SELECT * FROM ac.change WHERE owner=:owner AND seq=:seq", owner=owner, seq=seq)
     if not change:
         raise RuntimeError("missing next sequence")
+    if change.kind == "PROFILE":
+        if not shadow:
+            raise RuntimeError("profile operation missing synchronous checkpoint")
+        advance_profile(db, owner, gen, seq)
+        return True
     changes, display = projection(target.state, change, a.epoch)
     materialize(db, owner, gen, changes)
     execute(
@@ -229,14 +234,36 @@ def consume(db, owner, *, shadow=None):
                 )
             )
             display["representative_changed"] = True
+        finish(db, owner, gen, seq, change.group_id, display, changes)
+    return True
+
+
+def advance_profile(db, owner, gen, seq):
+    if (
         execute(
             db,
-            "INSERT INTO ac.delivery(owner,group_id,presentation) VALUES(:owner,:gid,CAST(:body AS jsonb))",
+            """UPDATE ac.generation SET applied=:seq WHERE owner=:owner AND generation=:gen
+                     AND applied=:prior AND version=:version""",
             owner=owner,
-            gid=change.group_id,
-            body=encode(display),
-        )
-        changes.append(dict(type="group", id=change.group_id, revision=1, commit_seq=seq))
-        publish(db, owner, gen, seq, changes)
-        execute(db, "UPDATE ac.archive SET computed=:seq WHERE owner=:owner", owner=owner, seq=seq)
-    return True
+            gen=gen,
+            seq=seq,
+            prior=seq - 1,
+            version=VERSION,
+        ).rowcount
+        != 1
+    ):
+        raise RuntimeError("profile checkpoint mismatch")
+
+
+def finish(db, owner, gen, seq, gid, display, changes):
+    """Publish a single atomic batch and its watermark, including synchronous selections."""
+    execute(
+        db,
+        "INSERT INTO ac.delivery(owner,group_id,presentation) VALUES(:owner,:gid,CAST(:body AS jsonb))",
+        owner=owner,
+        gid=gid,
+        body=encode(display),
+    )
+    changes.append(dict(type="group", id=gid, revision=1, commit_seq=seq))
+    publish(db, owner, gen, seq, changes)
+    execute(db, "UPDATE ac.archive SET computed=:seq WHERE owner=:owner", owner=owner, seq=seq)

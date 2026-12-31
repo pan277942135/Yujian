@@ -1,6 +1,7 @@
 """Authenticated, isolated AC extension. The default and R3 mobile routers stay unchanged."""
 
 from datetime import date, timedelta
+import re
 from decimal import Decimal
 import os
 from pathlib import PurePosixPath
@@ -39,8 +40,8 @@ class Evidence(Strict):
     local_day: date | None = None
     local_time: str | None = Field(None, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$")
     precision: Literal["UNKNOWN", "DAY", "MINUTE", "SECOND"] = "UNKNOWN"
-    offset_min: int | None = Field(None, ge=-720, le=840)
-    time_confirmed: bool = False
+    offset_min: int | None = Field(None, strict=True, ge=-720, le=840)
+    time_confirmed: bool = Field(False, strict=True)
     water_id: Key | None = None
     water_type: Literal["LAKE", "RESERVOIR", "OTHER"] | None = None
     city_code: Key | None = None
@@ -49,6 +50,15 @@ class Evidence(Strict):
         default_factory=set
     )
     measure_state: Literal["CONFIRMED", "ESTIMATED"] = "CONFIRMED"
+
+    @field_validator("local_day", mode="before")
+    @classmethod
+    def canonical_day(cls, value):
+        if value is None or type(value) is date:
+            return value
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError("expected a local YYYY-MM-DD date")
+        return date.fromisoformat(value)
 
     @model_validator(mode="after")
     def valid(self):
@@ -263,8 +273,10 @@ def create(payload: Create, request: Request, user: User, db: Db):
     )
     entry = None
 
-    def journal(row):
+    def journal(row, blob):
         nonlocal entry
+        if guest and not valid_media(blob, row):
+            raise HTTPException(422, "MEDIA_UNAVAILABLE")
         origin = payload.origin or "LEGACY"
         data = dict(
             id=row.id,
@@ -334,6 +346,12 @@ def capabilities(user: User, db: Db):
     return result
 
 
+def valid_media(blob, row):
+    # Restore and verified import require size metadata as well as the original binding.
+    size = getattr(blob, "size", None)
+    return blob.name == row.image_object_name and type(size) is int and 0 < size <= legacy.MAX_IMAGE_BYTES
+
+
 def mutate(db, user, cid, kind, body):
     a = lock(db, user.id)
     h = request_hash(kind, body, cid)
@@ -364,7 +382,7 @@ def mutate(db, user, cid, kind, body):
         _, blob = legacy._find_uploaded_blob(
             user, legacy._safe_upload_id(PurePosixPath(row.image_object_name).stem)
         )
-        if blob.name != row.image_object_name:
+        if not valid_media(blob, row):
             raise HTTPException(410, "MEDIA_UNAVAILABLE")
         row.deleted_at = None
     else:
