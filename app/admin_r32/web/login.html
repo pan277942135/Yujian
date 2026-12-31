@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>渔见 · 管理员登录</title><link rel="stylesheet" href="/public/login.css"><script defer src="/public/login.js"></script>
+<main><header><svg width="77" height="48" viewBox="0 0 77 48" fill="none" aria-hidden="true"><path d="M5 24Q29 -9 61 24Q29 57 5 24M55 24L73 9V39Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="21" cy="22" r="3" fill="currentColor"/></svg> 渔见</header>
+<h1>管理后台</h1><p>使用已绑定的通行密钥登录。请在设备上通过指纹、面容或屏幕锁验证。</p>
+<button id="login">使用通行密钥登录</button><p id="notice" role="status"></p>
+<details><summary>首次绑定或添加设备</summary>
+<p>仅限项目所有者操作。请只批准本页在你自己的设备上生成的配对码。</p>
+<label><input id="reset" type="checkbox"> 恢复账号并撤销全部旧密钥及会话</label>
+<button id="start">生成配对码</button>
+<section hidden><ol><li>复制下方配对码，15 分钟内有效。<output></output><button id="copy">复制配对码</button></li>
+<li>用所有者账号打开 <a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/storage/browser/_details/project-9ed80efd-dc7c-4960-b6b-r3-media/r323-owner-approval?project=project-9ed80efd-dc7c-4960-b6b">Google Cloud 审批页 ↗</a>，点击「修改元数据」，在自定义元数据中将 <strong>approve</strong> 的值替换为本次配对码并保存。</li>
+<li>返回本页完成设备验证。密钥保存在你的设备或密码管理器中。</li></ol>
+<button id="bind">验证审批并绑定</button><p id="result" role="status"></p></section></details>
+<footer>仅限授权管理员 · 只读访问</footer></main></html>
