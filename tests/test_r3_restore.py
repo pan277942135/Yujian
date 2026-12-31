@@ -163,3 +163,15 @@ u1\tdemo\tsynthetic\trequires_reset\t2026-01-01 00:00:00+00\t2026-01-01 00:00:00
             == 1
         )
     target.dispose()
+
+
+def test_migration_scope_is_independent_of_recognition_imports():
+    from app.presence import FishPresenceResult
+
+    selected = {t.name for t in data.tables()}
+    assert len(selected) == 25
+    assert "fish_asset" not in selected
+    assert FishPresenceResult.__tablename__ not in selected
+    assert all(
+        fk.column.table.name in selected for t in data.tables() for fk in t.foreign_keys
+    )

@@ -24,16 +24,40 @@ PREFIXES = (
     "fish_knowledge",
 )
 VERSION = "gcp-r3.1"
-EXTRA = {"species_catalog", "users", "user_privacy_settings", "user_privacy_audit"}
+# Never select tables by prefix. Importing the console also registers training
+# tables such as fish_presence_results in this shared SQLAlchemy metadata.
+HISTORY_TABLES = (
+    "bside_background",
+    "bside_outline_style",
+    "fish_asset_import_batches",
+    "species_catalog",
+    "users",
+    "bside_background_outline_profile",
+    "fish_catches",
+    "fish_species",
+    "user_privacy_audit",
+    "user_privacy_settings",
+    "fish_asset_import_items",
+    "fish_bside_job",
+    "fish_fishing",
+    "fish_gallery",
+    "fish_knowledge_asset_versions",
+    "fish_profile",
+    "fish_ranking",
+    "fish_similarity",
+    "fish_species_cover",
+    "fish_video",
+    "fish_cards",
+    "fish_knowledge_asset_reviews",
+    "fish_card_content_revisions",
+    "fish_knowledge_asset_qa_audits",
+    "fish_knowledge_publication_audits",
+)
+WRITE_TARGETS = ("feedback_events", "inference_assets")
 
 
 def tables():
-    return [
-        t
-        for t in db.Base.metadata.sorted_tables
-        if t.name in EXTRA
-        or (t.name != "fish_asset" and t.name.startswith(("fish_", "bside_")))
-    ]
+    return [db.Base.metadata.tables[name] for name in HISTORY_TABLES]
 
 
 def counts(conn):
@@ -272,7 +296,13 @@ def load(engine, file, plan_hash, expected):
             raise ValueError("import identity mismatch")
         if inspect(conn).get_table_names():
             raise ValueError("not an empty database")
-        db.Base.metadata.create_all(conn)
+        db.Base.metadata.create_all(
+            conn,
+            tables=[
+                *known.values(),
+                *(db.Base.metadata.tables[name] for name in WRITE_TARGETS),
+            ],
+        )
         with file.open() as stream:
             for line in stream:
                 name, row = json.loads(line)
