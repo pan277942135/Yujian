@@ -1,0 +1,11 @@
+method,path,role,check
+GET,/admin/api/v1/species/{id},viewer,槽位状态及权限
+GET,/admin/api/v1/gaps,viewer,当前历史未绑定分离
+GET,/admin/api/v1/asset-history/{species_id}/{role},viewer,历史及可回退性
+GET,/admin/api/v1/operations/{id},authorized_actor,请求结果与审计摘要
+POST,/admin/write/v1/upload,editor,唯一multipart入口
+POST,/admin/write/v1/recover,editor,服务端已核候选ID
+POST,/admin/write/v1/submit,editor,冻结版本
+POST,/admin/write/v1/review,reviewer,拒绝或通过且禁止自审
+POST,/admin/write/v1/publish,publisher,指定审核版本及二次认证
+POST,/admin/write/v1/restore,publisher,可读历史版本及二次认证
