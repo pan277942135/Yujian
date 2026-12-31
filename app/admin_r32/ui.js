@@ -53,6 +53,89 @@ function filters(type,q){
  el(form,'button','查询')
  form.onsubmit=e=>{e.preventDefault();const p=new URLSearchParams();for(const [k,v] of new FormData(form))if(v)p.set(k,v);location.hash=type+'?'+p}
 }
+function preflight({items:rows,historical},id){
+ const box=el(root,'section','',{className:'preflight'})
+ el(box,'h2','鱼鉴素材预检')
+ el(box,'p','仅在本机预览，不会上传或发布。对象存在仍需核对解码和手机显示。')
+ const filter=el(box,'select','',{title:'筛选槽位'})
+ for(const text of ['全部','当前缺失','未绑定','旧链接冲突','未知','存在',...(id?[]:['历史'])])el(filter,'option',text)
+ const list=el(box,'div','',{className:'grid'})
+ const choose=el(box,'select','',{title:'单张目标'})
+ const input=el(box,'input','',{type:'file',accept:'image/jpeg,image/png,image/webp',title:'单张选图'})
+ const batch=el(box,'input','',{type:'file',multiple:true,webkitdirectory:true,title:'选择素材根目录'})
+ el(box,'p','批量目录结构为 鱼种编号/ROLE.ext，每张不超过 10 MiB、2400 万像素。')
+ const result=el(box,'output')
+ const targets=new Map()
+ for(const row of rows){
+   if(id&&id!==row.id)continue
+   const key=row.id+'/'+row.role
+   targets.set(key,row)
+   el(choose,'option',row.name_cn+' · '+labels[row.role],{value:key})
+ }
+ function draw(){
+   list.replaceChildren()
+   if(filter.value==='历史'){el(list,'p','仅历史指纹（不在当前已解析绑定中）：'+historical.length+' 项，实时状态见分页表。');for(const h of historical)el(list,'article',h);return}
+   for(const [key,row] of targets){
+     if(filter.value!=='全部'&&filter.value!==row.state&&!(filter.value==='未知'&&['无权限','绑定冲突'].includes(row.state)))continue
+     const a=el(list,'article')
+     link(a,row.name_cn,'species/'+row.id)
+     el(a,'div',labels[row.role]+' · '+row.state)
+     el(a,'p',key+' · '+(row.ref?(/^c/.test(row.ref)?'旧卡 ':'版本 ')+row.ref:'无有效版本'))
+     if(row.generation)el(a,'small','代次 '+row.generation)
+     if(row.state==='旧链接冲突')el(a,'p','原图存在，旧卡链接已被非生效版本占用，手机可能返回 404。')
+     if(row.generation)image(a,'asset',row.ref)
+     if(row.state==='当前缺失')el(a,'p','无可用前版，需核对原图或审批替换')
+     el(a,'button','选择此槽').onclick=()=>{choose.value=key;input.focus()}
+   }
+   if(!list.childElementCount)el(list,'p','没有符合条件的槽位')
+ }
+ filter.onchange=draw
+ filter.value=id?'全部':'当前缺失'
+ draw()
+ async function preview(e){
+   const files=Array.from(e.target.files), single=choose.value
+   e.target.value=''
+   result.replaceChildren()
+   const seen=new Set()
+   for(const f of files){
+     if(!box.isConnected)return
+     const key=e.target===input?single:f.webkitRelativePath.split('/').slice(1).join('/').replace(/\.(jpe?g|png|webp)$/i,'')
+     const a=el(result,'article',key)
+     try{
+       if(!/\.(jpe?g|png|webp)$/i.test(f.name)||!targets.has(key)||seen.has(key)||!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>10485760)throw Error()
+       seen.add(key)
+       const bytes=await f.arrayBuffer()
+       const header=new Uint8Array(bytes)
+       const tag=(at,len)=>String.fromCharCode(...header.slice(at,at+len))
+       const mime=tag(0,4)==='RIFF'&&tag(8,4)==='WEBP'?'image/webp':
+         header[0]===137&&tag(1,3)==='PNG'?'image/png':
+         header[0]===255&&header[1]===216&&header[2]===255?'image/jpeg':''
+       if(mime!==f.type)throw Error()
+       if(window.ImageDecoder){
+         const decoder=new ImageDecoder({data:bytes,type:mime})
+         try{
+           await decoder.tracks.ready
+           if(decoder.tracks.selectedTrack.animated)throw Error()
+         }finally{decoder.close()}
+       }
+       const bitmap=await createImageBitmap(f)
+       try{
+         if(bitmap.width*bitmap.height>24000000)throw Error()
+         const canvas=el(a,'canvas')
+         canvas.width=360;canvas.height=240
+         const scale=Math.max(360/bitmap.width,240/bitmap.height)
+         const w=bitmap.width*scale,h=bitmap.height*scale
+         canvas.getContext('2d').drawImage(bitmap,(360-w)/2,(240-h)/2,w,h)
+         el(a,'p',f.type+' · '+bitmap.width+' × '+bitmap.height+' · 裁切示意')
+         const hash=await crypto.subtle.digest('SHA-256',bytes)
+         el(a,'small','SHA256 '+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join(''))
+       }finally{bitmap.close()}
+     }catch{el(a,'p','预检失败，请检查路径、重复槽位、大小与格式后重选')}
+   }
+ }
+ input.onchange=batch.onchange=preview
+}
+
 async function render(){
  const current=++seq
  const [path,search]=(location.hash.slice(1)||'overview').split('?'),[type,id]=path.split('/'),q=new URLSearchParams(search)
@@ -78,6 +161,12 @@ async function render(){
  const offset=Number(q.get('cursor')||0)
  if(offset){q.set('cursor',Math.max(0,offset-20));link(root,'上一页',type+'?'+q)}
  if(data.next!=null){q.set('cursor',data.next);link(root,'下一页',type+'?'+q)}
+ }
+ if(document.documentElement.dataset.preflight&&(type==='gaps'||(type==='species'&&id))){
+   const rows=await get('slots'+(id?'?species='+encodeURIComponent(id):''))
+   if(seq!==current)return
+   preflight(rows,id)
+   if(!id)root.prepend(root.lastChild)
  }
  scrollTo(0,history.state?.scroll||0)
  }catch(e){if(seq===current){root.textContent=e.message+' ';el(root,'button','重试').onclick=render}}

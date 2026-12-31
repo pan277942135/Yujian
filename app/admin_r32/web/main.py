@@ -122,7 +122,7 @@ def files(name:str):
 
 @app.get('/admin/')
 def dashboard():
-    html=(reader.base/'index.html').read_text()
+    html=(reader.base/'index.html').read_text().replace('<html ', '<html data-preflight="1" ')
     return HTMLResponse(html.replace('<script defer src="ui.js">','<script defer src="/public/session.js"></script><script defer src="ui.js">'))
 
 @app.post("/auth/pair")
@@ -226,5 +226,59 @@ def signout(req:Request):
     res=Response(status_code=204,headers={'Clear-Site-Data':'"cache", "cookies", "storage"'})
     for name in (SESSION,FLOW,PAIR):res.delete_cookie(name,**COOKIE)
     return res
+
+
+
+@app.get('/admin/api/v1/slots')
+def slot_inventory(species: str = ""):
+    """Authenticated Web only. Do not infer object existence from historical status."""
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import lru_cache
+
+    require(not species or re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", species), 400)
+    rows = reader.query(reader.effective + """
+        select s.id,s.name_cn,t.role,l.ref,l.obj,
+        exists(select 1 from fish_knowledge_asset_versions v
+          where v.species_id=s.id and v.image_url=l.obj and v.status<>'ACTIVE'
+          and coalesce(nullif(v.asset_role,''),v.asset_type)=t.role) claimed,
+        exists(select 1 from candidates x where x.species_id=s.id and x.role=t.role) ambiguous
+        from fish_species s join species_catalog c on c.species_key=s.id
+        cross join (values ('COVER_HERO'),('HERO'),('IDENTIFICATION'),('ECO'),('GEAR'),('SKILL')) t(role)
+        left join live l on l.species_id=s.id and l.role=t.role
+        where s.status='ACTIVE' and (:species='' or s.id=:species)
+        order by s.id,t.role""", species=species)
+
+    @lru_cache(None)
+    def check(key):
+        try:
+            blob = reader.bucket().blob(key)
+            blob.reload(timeout=4, retry=None)
+            return '存在', str(blob.generation)
+        except reader.NotFound:
+            return '当前缺失', None
+        except reader.Forbidden:
+            return '无权限', None
+        except Exception:
+            return '未知', None
+
+    def describe(row):
+        obj = row.pop('obj')
+        ref = row['ref']
+        if not ref:
+            return dict(row, state='绑定冲突' if row.pop('ambiguous') else '未绑定')
+        row.pop('ambiguous')
+        key = obj if ref.isdigit() else reader.legacy_key(obj, row['id'])
+        if not reader.valid('asset', key, ''):
+            return dict(row, state='未知')
+        state, generation = check(key)
+        if state == '存在' and not ref.isdigit() and row['claimed'] and re.search(r'/v[0-9]+\.webp$', obj):
+            state = '旧链接冲突'
+        return dict(row, state=state, generation=generation, reference=reader.fingerprint(key)[:12])
+
+    with ThreadPoolExecutor(4) as pool:
+        items = list(pool.map(describe, rows))
+    current = {item.get("reference") for item in items}
+    historical = [key[:12] for key in reader.history() if key[:12] not in current] if not species else []
+    return dict(items=items, historical=historical)
 
 app.mount('/',reader.app)
