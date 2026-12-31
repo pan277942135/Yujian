@@ -10,6 +10,7 @@ import google_crc32c
 from google.api_core.exceptions import PreconditionFailed
 
 from .data import PREFIXES
+from .deferred import validate
 
 
 def save(path, value):
@@ -82,7 +83,10 @@ def inventory(source, refs):
     return rows, totals
 
 
-def transfer(source, target, rows, totals, folder):
+def transfer(source, target, rows, totals, folder, pending=()):
+    validate(totals, pending)
+    if set(pending).intersection(rows):
+        raise ValueError("deferred object present in transfer")
     checkpoint = folder / "rewrite.json"
     progress = json.loads(checkpoint.read_text()) if checkpoint.exists() else {}
     failed = False
@@ -128,6 +132,6 @@ def transfer(source, target, rows, totals, folder):
             failed = True
     save(folder / "objects.json", totals)
     save(folder / "destinations.json", generations)
-    if failed or any(i["missing"] for i in totals.values()):
+    if failed or generations.keys() != rows.keys():
         raise ValueError("object drift or incomplete transfer")
     return generations

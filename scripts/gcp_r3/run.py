@@ -227,7 +227,7 @@ class Session:
         self.source = self.storage.bucket(preflight.DATA.split("/")[2])
 
     def prepare(self, plan):
-        from . import objects, restore
+        from . import deferred, objects, restore
 
         self.connect()
         pin = plan["scope"]["source"]
@@ -239,6 +239,7 @@ class Session:
         blob = self.storage.bucket(bucket).blob(name, generation=pin[0])
         source = objects.download(blob, pin, self.folder)
         local = objects.sha(source)
+        allowed = deferred.baseline(self.folder, pin, cache, local, write)
         mark("构建非 root 镜像，断网 PG15 恢复和两次升级")
         archive = subprocess.check_output(
             ["git", "archive", "HEAD", "app", "scripts/gcp_r3"], timeout=60
@@ -268,6 +269,11 @@ class Session:
             write(self.folder / "prepare.json", cache)
         mark("按数据库引用核对源对象")
         manifest, totals = objects.inventory(self.source, summary["refs"])
+        audit = deferred.reconcile(summary["refs"], manifest, totals, allowed, path)
+        self.pending = sorted(audit["pending"])
+        write(self.folder / "fish-assets-review.json", audit)
+        print("鱼鉴待补", len(self.pending), "已找回", len(audit["found"]),
+              "其他缺失", len(audit["blocking"]))
         write(self.folder / "manifest.json", manifest)
         write(self.folder / "inventory.json", totals)
         print(
@@ -281,7 +287,7 @@ class Session:
         if (
             not summary["counts"]["users"]
             or not summary["counts"]["fish_species"]
-            or any(v["missing"] for v in totals.values())
+            or audit["blocking"]
         ):
             raise ValueError("incomplete baseline")
         if (
@@ -290,9 +296,11 @@ class Session:
             or path.stat().st_size > 2 * 1024**3
         ):
             raise ValueError("unresolved data or size exceeds estimate")
-        self.approval = digest(
-            [plan["scope"], local, cache["rows"], manifest, image_id]
-        )
+        deferred.validate(totals, self.pending)
+        inputs = [plan["scope"], local, cache["rows"], manifest, image_id]
+        if self.pending:
+            inputs.append(self.pending)
+        self.approval = digest(inputs)
         self.rows_sha = cache["rows"]
         self.summary = summary
         self.manifest = manifest
@@ -334,6 +342,7 @@ class Session:
             raise ValueError("plan changed")
         self.checkpoint(
             approval=self.approval,
+            pending_fish_assets=len(self.pending),
             scope=plan["scope"],
             approved_apis=plan["missing_apis"],
         )

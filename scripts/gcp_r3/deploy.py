@@ -98,7 +98,7 @@ def media(s):
             "--member=" + member,
             "--role=" + role,
         )
-    objects.transfer(s.source, bucket, s.manifest, s.totals, s.folder)
+    objects.transfer(s.source, bucket, s.manifest, s.totals, s.folder, s.pending)
 
 
 def database(s):
@@ -387,6 +387,7 @@ def verify(s):
             image=s.state["image"],
             account_and_catch="PASS",
             first_species="PASS",
+            pending_fish_assets=s.state.get("pending_fish_assets", 0),
         ),
     )
     url = status["url"]
