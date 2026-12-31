@@ -10,7 +10,23 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 CLOUD_SQL_CONNECTION_NAME = os.getenv("CLOUD_SQL_CONNECTION_NAME", "").strip()
 
-if CLOUD_SQL_CONNECTION_NAME:
+if CLOUD_SQL_CONNECTION_NAME and os.getenv("R3_MOBILE") == "1":
+    from google.cloud.sql.connector import Connector, IPTypes
+
+    if not os.environ.get("DB_PASSWORD") or os.getenv("R3_SQL_IP") != "PRIVATE":
+        raise RuntimeError("R3 requires private Cloud SQL")
+    _connector = Connector(refresh_strategy="LAZY")
+    engine = create_engine(
+        "postgresql+pg8000://",
+        creator=lambda: _connector.connect(
+            CLOUD_SQL_CONNECTION_NAME, "pg8000", ip_type=IPTypes.PRIVATE,
+            user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
+            db=os.environ["DB_NAME"], timeout=30,
+        ),
+        pool_pre_ping=True, pool_size=3, max_overflow=1,
+        pool_recycle=1200, hide_parameters=True,
+    )
+elif CLOUD_SQL_CONNECTION_NAME:
     db_user = os.getenv("DB_USER", "yujian_console").strip()
     db_password = os.getenv("DB_PASSWORD", "")
     db_name = os.getenv("DB_NAME", "yujian_registry").strip()

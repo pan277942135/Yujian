@@ -1,6 +1,8 @@
 """Only deploy an isolated private test service. No DNS, public IAM, traffic promotion or destructive rollback."""
 
 import secrets
+import time
+import json
 import tempfile
 
 import requests
@@ -8,9 +10,9 @@ from google.auth.transport.requests import AuthorizedSession
 from google.cloud.sql.connector import Connector
 from sqlalchemy import create_engine, text
 
-from . import data, objects
+from . import data, objects, private
 from .business import exercise
-from .run import LIMITS, REGION, SERVICE, command, mark, write
+from .run import LIMITS, REGION, SERVICE, command, mark, read, write
 
 INSTANCE = LIMITS["instance"]
 DB = LIMITS["db"]
@@ -98,32 +100,21 @@ def media(s):
             "--member=" + member,
             "--role=" + role,
         )
+    previous = read(s.folder / "destinations.json", {})
+    if previous and previous.keys() == s.manifest.keys():
+        # Source generation and CRC are already rechecked by prepare().
+        current = {b.name: objects.meta(b) for b in bucket.list_blobs(timeout=60)
+                   if b.name in previous}
+        if current == previous and all(
+            pin[1:] == s.manifest[key][1:] for key, pin in current.items()
+        ):
+            print("复核并复用已传对象", len(current))
+            return
     objects.transfer(s.source, bucket, s.manifest, s.totals, s.folder, s.pending)
 
 
 def database(s):
-    if not s.state.get("instance"):
-        s.g(
-            "sql",
-            "instances",
-            "create",
-            INSTANCE,
-            "--database-version=POSTGRES_15",
-            "--edition=ENTERPRISE",
-            "--region=" + REGION,
-            "--tier=db-f1-micro",
-            "--storage-type=SSD",
-            "--storage-size=10",
-            "--no-storage-auto-increase",
-            "--availability-type=zonal",
-            "--backup-start-time=18:00",
-            "--labels=deployment=yujian-r3",
-            "--deletion-protection",
-            "--connector-enforcement=REQUIRED",
-            timeout=2400,
-        )
-        s.checkpoint(instance=INSTANCE)
-    instance = s.query("sql", "instances", "describe", INSTANCE)
+    instance = private.instance(s, INSTANCE)
     settings = instance["settings"]
     if (
         instance["region"] != REGION
@@ -134,9 +125,8 @@ def database(s):
         or not settings["backupConfiguration"]["enabled"]
     ):
         raise ValueError("SQL mismatch")
-    if not s.state.get("database"):
-        s.g("sql", "databases", "create", DB, "--instance=" + INSTANCE, timeout=300)
-        s.checkpoint(database=DB)
+    s.checkpoint(instance=INSTANCE)
+    mark("Cloud SQL 迁移身份与数据库")
     password = s.g("secrets", "versions", "access", "1", "--secret=yujian-r3-migration")
     if not s.state.get("migrator"):
         # Pass credentials in a TLS body, never in process arguments.
@@ -147,12 +137,14 @@ def database(s):
             json={"name": "r3_migration", "password": password},
             timeout=45,
         )
-        resp.raise_for_status()
+        if not resp.ok:
+            raise RuntimeError("migration user HTTP " + str(resp.status_code))
         s.checkpoint(migrator=resp.json()["name"])
     operation = s.query("sql", "operations", "describe", s.state["migrator"])
     if operation["status"] != "DONE":
         s.g("sql", "operations", "wait", s.state["migrator"], timeout=300)
-    if operation.get("error"):
+        operation = s.query("sql", "operations", "describe", s.state["migrator"])
+    if operation.get("error") or operation["status"] != "DONE":
         raise ValueError("migration identity")
     app_password = s.g("secrets", "versions", "access", "1", "--secret=yujian-r3-db")
     if (
@@ -160,21 +152,47 @@ def database(s):
         or len(app_password) < 32
     ):
         raise ValueError("password format")
+    mark("PG15 私网连接器、角色与事务导入")
+    from google.cloud.sql.connector import IPTypes
     with Connector(credentials=s.creds, refresh_strategy="LAZY") as connector:
-        engine = create_engine(
-            "postgresql+pg8000://",
-            creator=lambda: connector.connect(
-                instance["connectionName"],
-                "pg8000",
-                user="r3_migration",
-                password=password,
-                db=DB,
-            ),
-            hide_parameters=True,
-        )
+        def connect(name):
+            return connector.connect(
+                instance["connectionName"], "pg8000",
+                ip_type=IPTypes.PRIVATE, timeout=30,
+                user="r3_migration", password=password, db=name,
+            )
+
+        # PG15 grants CREATE in public to the DB owner. Keep ownership off r3_app.
+        if not s.state.get("database"):
+            for attempt in range(6):
+                try:
+                    admin = connect("postgres")
+                    break
+                except Exception:
+                    if attempt == 5:
+                        raise
+                    time.sleep(5)
+            try:
+                admin.autocommit = True
+                cursor = admin.cursor()
+                cursor.execute("SELECT pg_get_userbyid(datdba) FROM pg_database "
+                               "WHERE datname='yujian_r3'")
+                existing = cursor.fetchone()
+                if not existing:
+                    s.checkpoint(creating_database=True)
+                    cursor.execute("CREATE DATABASE yujian_r3 OWNER r3_migration")
+                elif not s.state.get("creating_database") or existing[0] != "r3_migration":
+                    raise ValueError("unknown database")
+                s.checkpoint(database=DB)
+            finally:
+                admin.close()
+        engine = create_engine("postgresql+pg8000://", creator=lambda: connect(DB),
+                               hide_parameters=True, pool_pre_ping=True)
         try:
             with engine.begin() as c:
                 c.exec_driver_sql("SET TIME ZONE 'UTC'")
+                if not c.scalar(text("SELECT has_schema_privilege('public','CREATE')")):
+                    raise ValueError("migration role lacks schema CREATE")
                 if not c.scalar(text("SELECT 1 FROM pg_roles WHERE rolname='r3_app'")):
                     c.exec_driver_sql(
                         "CREATE ROLE r3_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"
@@ -184,9 +202,11 @@ def database(s):
                 elif not s.state.get("app_role"):
                     raise ValueError("existing app role")
             s.checkpoint(app_role=True)
+            mark("历史数据导入及行数核验")
             data.load(
                 engine, s.folder / "history.jsonl", s.approval, s.summary["counts"]
             )
+            mark("应用角色最小权限")
             with engine.begin() as c:
                 c.exec_driver_sql("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
                 c.exec_driver_sql("GRANT USAGE ON SCHEMA public TO r3_app")
@@ -208,15 +228,21 @@ def database(s):
 
 def push(s):
     if not s.state.get("repository"):
-        s.g(
-            "artifacts",
-            "repositories",
-            "create",
-            REPO,
-            "--location=" + REGION,
-            "--repository-format=docker",
-            "--immutable-tags",
-        )
+        repos = s.query("artifacts", "repositories", "list", "--location=" + REGION)
+        exists = any(x["name"].split("/")[-1] == REPO for x in repos)
+        if exists and not s.state.get("creating_repo"):
+            raise ValueError("unrecognized image repository")
+        if not exists:
+            s.checkpoint(creating_repo=True)
+            s.g(
+                "artifacts", "repositories", "create", REPO,
+                "--location=" + REGION, "--repository-format=docker",
+                "--labels=r3-owner=" + s.approval[:24], "--immutable-tags",
+            )
+        details = s.query("artifacts", "repositories", "describe", REPO, "--location=" + REGION)
+        if (details.get("labels", {}).get("r3-owner") != s.approval[:24]
+                or not details.get("dockerConfig", {}).get("immutableTags")):
+            raise ValueError("repository mismatch")
         s.checkpoint(repository=REPO)
     repo = f"{HOST}/{s.project}/{REPO}/mobile"
     tag = repo + ":" + s.sha
@@ -233,10 +259,12 @@ def push(s):
                 data=s.g("auth", "print-access-token").encode(),
             )
             command(*docker, "tag", s.image_id, tag)
-            command(*docker, "push", tag, timeout=1800)
-    digest = s.query("artifacts", "docker", "images", "describe", tag)["image_summary"][
-        "digest"
-    ]
+            command(*docker, "push", tag, timeout=1800, tries=2)
+    metadata = s.query("artifacts", "docker", "images", "describe", tag)
+    summary = metadata.get("image_summary") or metadata.get("imageSummary") or {}
+    digest = summary["digest"]
+    if not digest.startswith("sha256:") or len(digest) != 71:
+        raise ValueError("registry digest format")
     image = repo + "@" + digest
     if s.state.get("image", image) != image:
         raise ValueError("digest changed")
@@ -248,6 +276,7 @@ def service(s):
     desc = s.query("run", "services", "describe", SERVICE, "--region=" + REGION)
     if (
         desc["metadata"]["labels"].get("deployment") != "yujian-r3"
+        or desc["metadata"]["labels"].get("r3-owner") != s.state["approval"][:24]
         or desc["metadata"]["namespace"] != s.state["scope"]["number"]
     ):
         raise ValueError("service ownership")
@@ -289,6 +318,7 @@ def apply(s, plan):
         t.get("tier") == "db-f1-micro" and REGION in t.get("region", []) for t in tiers
     ):
         raise ValueError("SQL tier unavailable")
+    private.configure(s)
     mark("专用运行身份与私有桶")
     identity(s)
     media(s)
@@ -302,9 +332,16 @@ def apply(s, plan):
     if not s.state.get("revision"):
         existing = s.query("run", "services", "list", "--region=" + REGION)
         if any(item["metadata"]["name"] == SERVICE for item in existing):
-            raise ValueError("unexpected service")
+            desc = service(s)
+            if (not s.state.get("deploying") or
+                    desc["metadata"]["labels"].get("r3-owner") != s.approval[:24]):
+                raise ValueError("unexpected service")
+            if desc["status"].get("latestReadyRevisionName") == desc["status"]["latestCreatedRevisionName"]:
+                s.checkpoint(revision=desc["status"]["latestReadyRevisionName"])
+                return
+        s.checkpoint(deploying=True)
         env = dict(
-            R3_PROJECT=s.project,
+            R3_PROJECT=s.project, R3_SQL_IP="PRIVATE",
             APP_GIT_COMMIT=s.sha,
             GCS_BUCKET=s.bucket,
             DB_USER="r3_app",
@@ -318,8 +355,10 @@ def apply(s, plan):
             "--region=" + REGION,
             "--image=" + image,
             "--service-account=" + runtime(s),
-            "--set-cloudsql-instances=" + env["CLOUD_SQL_CONNECTION_NAME"],
-            "--labels=deployment=yujian-r3",
+            "--network=" + s.network, "--subnet=" + s.subnet,
+            "--vpc-egress=private-ranges-only",
+            "--execution-environment=gen2",
+            "--labels=deployment=yujian-r3,r3-owner=" + s.approval[:24],
             "--no-allow-unauthenticated",
             "--min-instances=0",
             "--max-instances=2",
@@ -332,6 +371,8 @@ def apply(s, plan):
             timeout=900,
         )
         desc = service(s)
+        if desc["status"].get("latestCreatedRevisionName") != desc["status"].get("latestReadyRevisionName"):
+            raise ValueError("new revision not ready")
         s.checkpoint(revision=desc["status"]["latestReadyRevisionName"])
 
 
@@ -363,30 +404,65 @@ def verify(s):
     ):
         raise ValueError("traffic drift")
     actual = s.query("run", "revisions", "describe", rev, "--region=" + REGION)
+    annotations = actual["metadata"].get("annotations", {})
+    links = json.loads(annotations.get("run.googleapis.com/network-interfaces", "[]"))
+    binding = s.state["direct_vpc"]
+    if (annotations.get("run.googleapis.com/vpc-access-egress") != "private-ranges-only"
+            or not any(x.get("network", "").split("/")[-1] == binding["vpc"]
+                       and x.get("subnetwork", "").split("/")[-1] == binding["subnet"]
+                       for x in links)):
+        raise ValueError("Run VPC mismatch")
     if (
         actual["spec"]["serviceAccountName"] != runtime(s)
-        or actual["status"]["imageDigest"] != s.state["image"]
+        or actual["status"]["imageDigest"] not in (
+            s.state["image"], s.state["image"].split("@")[-1])
     ):
         raise ValueError("revision mismatch")
     with Client(s, status["url"]) as client:
-        health = client.get("/health").json()
+        mark("Cloud Run 私有访问和 PG15 就绪")
+        unauth = requests.get(status["url"] + "/health", allow_redirects=False, timeout=30)
+        if unauth.status_code not in (401, 403):
+            raise ValueError("anonymous invocation not denied")
+        for attempt in range(8):
+            try:
+                response = client.get("/health")
+            except (requests.Timeout, requests.ConnectionError):
+                if attempt == 7:
+                    raise
+                time.sleep(6)
+                continue
+            if response.status_code == 200:
+                break
+            if response.status_code not in (429, 500, 502, 503, 504) or attempt == 7:
+                raise RuntimeError("health HTTP " + str(response.status_code))
+            time.sleep(6)
+        health = response.json()
         if health != {"git_commit": s.state["scope"]["sha"], "revision": rev}:
             raise ValueError("health mismatch")
+        if not __debug__:
+            raise RuntimeError("assertions disabled")
+        mark("账号头像隐私及鱼获上传、重试、回读、隔离")
         exercise(client)
-        catalog = client.get("/api/v1/fish/species").json()
+        mark("鱼鉴列表与详情一致性")
+        result = client.get("/api/v1/fish/species")
+        result.raise_for_status()
+        catalog = result.json()
         if not catalog:
             raise ValueError("empty catalog")
-        row = catalog[0]
-        detail = client.get("/api/v1/fish/species/" + row["id"] + "/detail").json()
-        for k in ("cover_hero_image", "cover_hero_version_id", "cover_hero_status"):
-            assert row[k] == detail[k]
+        for row in catalog:
+            item = client.get("/api/v1/fish/species/" + row["id"] + "/detail")
+            item.raise_for_status()
+            detail = item.json()
+            for k in ("cover_hero_image", "cover_hero_version_id", "cover_hero_status"):
+                if row[k] != detail[k]:
+                    raise ValueError("catalog mismatch")
     write(
         s.folder / "verified.json",
         dict(
             revision=rev,
             image=s.state["image"],
             account_and_catch="PASS",
-            first_species="PASS",
+            first_species="PASS", species_checked=len(catalog),
             pending_fish_assets=s.state.get("pending_fish_assets", 0),
         ),
     )
@@ -430,6 +506,8 @@ def freeze(s):
     )
     after = service(s)
     with Client(s, after["status"]["url"]) as client:
-        if client.post("/api/v1/auth/register", json={}).status_code != 503:
+        response = client.post("/api/v1/auth/register", json={})
+        if (response.status_code != 503 or response.json().get("detail") != "writes paused"
+                or client.get("/health").status_code != 200):
             raise ValueError("write freeze not verified")
     s.checkpoint(frozen=after["status"]["latestReadyRevisionName"])
