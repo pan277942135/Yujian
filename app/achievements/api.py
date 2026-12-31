@@ -66,9 +66,10 @@ class Evidence(Strict):
 
 
 def decimal_value(value, info):
-    return (
-        exact(value, "cm" if info.field_name == "length_cm" else "kg") and Decimal(str(value)).normalize()
-    )
+    if value is None:
+        return None
+    exact(value, "cm" if info.field_name == "length_cm" else "kg")
+    return Decimal(str(value)).normalize()
 
 
 class Create(legacy.CatchCreate):
@@ -205,6 +206,17 @@ def owned(db, owner, cid):
 
 def binding(db, owner, payload):
     if payload.origin != "IMPORT":
+        if (
+            payload.client_record_id
+            and payload.client_record_id.startswith("guest_")
+            and one(
+                db,
+                "SELECT 1 FROM ac.guest WHERE source=:src AND owner<>:owner LIMIT 1",
+                owner=owner,
+                src=payload.client_record_id,
+            )
+        ):
+            raise HTTPException(404, "SOURCE_NOT_VERIFIED")
         return None
     verified = one(
         db,
@@ -238,8 +250,14 @@ def create(payload: Create, request: Request, user: User, db: Db):
             if prior.digest != h:
                 raise HTTPException(409, "CLIENT_RECORD_CONFLICT")
             return receipt(owned(db, user.id, prior.id), prior, a)
-    if not a.head and db.scalar(select(FishCatch.id).where(FishCatch.user_id == user.id).limit(1)):
-        raise HTTPException(409, "HISTORY_REQUIRED")
+    first_save = False
+    if not a.first_day:
+        # Opening an empty journal is not a first save. A historical or imported archive
+        # has no provable first day and must not be anchored to a later local save.
+        prior_catch = db.scalar(select(FishCatch.id).where(FishCatch.user_id == user.id).limit(1))
+        if prior_catch and not one(db, "SELECT 1 FROM ac.fact WHERE owner=:owner LIMIT 1", owner=user.id):
+            raise HTTPException(409, "HISTORY_REQUIRED")
+        first_save = not prior_catch and not guest
     legacy_payload = legacy.CatchCreate(
         **payload.model_dump(include=set(legacy.CatchCreate.model_fields), exclude_unset=True)
     )
@@ -262,9 +280,7 @@ def create(payload: Create, request: Request, user: User, db: Db):
             if payload.installation_id
             else None
         )
-        extra = (
-            {"anchor": utcnow().astimezone(LOCAL).date().isoformat()} if not a.head and not guest else {}
-        )
+        extra = {"anchor": utcnow().astimezone(LOCAL).date().isoformat()} if first_save else {}
         entry = append(
             db, a, "CREATE", h, row=row, data=data, op_id=payload.op_id, actor=actor, extra=extra
         )
@@ -372,8 +388,6 @@ def mutate(db, user, cid, kind, body):
             updated = Evidence.model_validate(ev)
         except ValueError as exc:
             raise HTTPException(422, "INVALID_EVIDENCE") from exc
-        if "length_cm" in fields or "weight_kg" in fields:
-            data["legacy_confirmed"] = True
         normalize(row, data, updated, fields)
     data["revision"] += 1
     data["active"] = row.deleted_at is None

@@ -314,6 +314,7 @@ def test_TX1_TX2_live_api(client, monkeypatch):
 
 def test_TX3_TX4_works(client):
     import json
+    import os
     from zipfile import ZipFile
 
     with ZipFile("docs/achievements/AC_DEV_01_02/AC_V1.zip") as f:
@@ -328,6 +329,12 @@ def test_TX3_TX4_works(client):
         assert group["primary"] == group["card"] == case["last"]["primary"]
         assert {e["code"] for e in group["events"]} == set(case["last"]["codes"])
         assert len(group["summary"]) <= 2
+        assert group["mode"] == "LIVE" and group["rules"] == "AC-V1.0-R2.2"
+        output = os.getenv("AC_WIRE_DIR")
+        if output:
+            with (Path(output) / (owner + ".json")).open("x") as f:
+                json.dump(group, f, sort_keys=True, ensure_ascii=False, indent=2)
+                f.write("\n")
         if owner == "TX3":
             assert {e["work"] for e in group["events"] if e["work"]} == set(case["last"]["works"])
 
@@ -400,6 +407,12 @@ def test_TX6_verified_guest(client):
         )
     first = client.post(C, headers=u, json=payload).json()
     assert client.post(C, headers=v, json=payload).status_code == 404
+    unverified = {
+        k: v
+        for k, v in payload.items()
+        if k not in ("origin", "op_id", "installation_id", "import_id", "evidence")
+    }
+    assert client.post(C, headers=v, json=unverified).status_code == 404
     assert client.get(C + "/by-client-record/guest_1", headers=v).status_code == 404
     assert first == client.post(C, headers=u, json=payload).json()
     assert drain(Session, "tx6") == 1
@@ -462,3 +475,180 @@ def test_TX9_precision_edit_legacy(client):
     for _ in range(2):
         assert client.post(A + "/journal-open", headers=u, json=dict(op_id="open")).status_code == 200
     assert drain(Session, "tx9") == 1
+
+
+def test_TX8_full_archive(client):
+    from statistics import median, quantiles
+    from time import perf_counter
+    from app.achievements.engine import SPECIES, evaluate
+
+    u = client.auth_for("tx8")
+    times = []
+    for i in range(1, 1001):
+        sp = SPECIES[i - 1] if i <= 20 else "pending"
+        payload = body(
+            1,
+            sp,
+            client_record_id=f"key{i}",
+            op_id=f"create{i}",
+            evidence={"species_state": "PENDING"}
+            if sp == "pending"
+            else {"species_state": "CONFIRMED", "species_key": sp},
+        )
+        start = perf_counter()
+        saved = client.post(C, headers=u, json=payload)
+        times.append((perf_counter() - start) * 1000)
+        assert saved.status_code == 200 and saved.json()["commit_seq"] == i
+    print("save_ms n=1000 P50=%.3f P95=%.3f" % (median(times), quantiles(times, n=100)[94]), flush=True)
+    assert client.post(C, headers=u, json=payload).json() == saved.json()
+    start = perf_counter()
+    assert drain(Session, "tx8") == 1000
+    print("drain_s %.3f" % (perf_counter() - start), flush=True)
+    init = client.get(A + "/groups/" + saved.json()["group_id"], headers=u).json()
+    assert init["primary"] == "D01" and not init["card"]
+    cid = saved.json()["catch_id"]
+    assert client.delete(C + "/" + cid, headers=u).status_code == 204
+    drain(Session, "tx8")
+    restore = client.post(
+        C + "/" + cid + "/restore", headers=u, json=dict(op_id="back", base_revision=2)
+    ).json()
+    drain(Session, "tx8")
+    assert client.get(A + "/groups/" + restore["group_id"], headers=u).json()["state"] == "SILENT"
+    with Session.begin() as db:
+        a = archive(db, "tx8")
+        state = one(db, "SELECT state FROM ac.generation WHERE owner='tx8'").state
+        facts = {r.id: r.data for r in execute(db, "SELECT id,data FROM ac.fact WHERE owner='tx8'")}
+        assert len(facts) == 1000 and a.head == a.computed == 1002
+        baseline = evaluate(a.epoch, facts, anchor=state["anchor"], proofs=state["proofs"])
+        actual = {k: v for k, v in state["entities"]["event"].items() if v["state"] == "ACTIVE"}
+        assert baseline.keys() == actual.keys()
+        assert all(
+            all(actual[k][field] == value for field, value in ref.items()) for k, ref in baseline.items()
+        )
+        assert len([v for v in actual.values() if v["code"] == "D01" and v["tier"] == 1000]) == 1
+        assert len([v for v in actual.values() if v["code"] == "A02"]) == 20
+        assert "D01" not in state["entities"]["slot"] and len(state["entities"]["slot"]) <= 50
+        print("events", len(actual), "differences 0", flush=True)
+
+
+def test_Q01_Q02_Q23_journal_before_first_save(client, monkeypatch):
+    from datetime import datetime, timezone
+    from app.achievements import api
+
+    u = client.auth_for("journal")
+    day = datetime(2024, 2, 29, 3, tzinfo=timezone.utc)
+    monkeypatch.setattr(api, "utcnow", lambda: day)
+    assert client.post(A + "/journal-open", headers=u, json={"op_id": "open0"}).status_code == 200
+    saved = client.post(
+        C, headers=u, json=body(1, "pending", evidence={"species_state": "PENDING"})
+    ).json()
+    drain(Session, "journal")
+
+    def codes(receipt):
+        group = client.get(A + "/groups/" + receipt["group_id"], headers=u).json()
+        return {e["code"] for e in group["events"]}
+
+    assert codes(saved) == {"A01"}
+    edit = dict(
+        base_revision=1,
+        op_id="edit",
+        changed_fields={"species_id": "mandarin_fish", "species_name": "mandarin"},
+    )
+    modified = client.patch(C + "/" + saved["catch_id"], headers=u, json=edit).json()
+    drain(Session, "journal")
+    assert codes(modified) == {"A02"}
+    for day, op, expected in [
+        (datetime(2025, 2, 27, 3, tzinfo=timezone.utc), "early", set()),
+        (datetime(2025, 2, 28, 3, tzinfo=timezone.utc), "due", {"D05"}),
+        (datetime(2025, 2, 28, 4, tzinfo=timezone.utc), "again", set()),
+    ]:
+        receipt = client.post(A + "/journal-open", headers=u, json=dict(op_id=op)).json()
+        drain(Session, "journal")
+        assert codes(receipt) == expected
+
+
+def test_Q24_backfill_invalidates_worn_only_source(client):
+    u = client.auth_for("q24")
+    for i, day in enumerate(["2024-01-01", "2025-01-01", "2024-07-01"], 1):
+        request = body(i)
+        request["evidence"].update(local_day=day, water_id="lake", confirmed=["water_id"])
+        if i == 3:
+            request["origin"] = "BACKFILL"
+        result = client.post(C, headers=u, json=request).json()
+        drain(Session, "q24")
+        if i == 2:
+            choice = dict(op_id="wear", profile_revision=0, slot_key="C08")
+            assert client.put(A + "/representative", headers=u, json=choice).status_code == 200
+            drain(Session, "q24")
+    group = client.get(A + "/groups/" + result["group_id"], headers=u).json()
+    assert group["state"] == "SILENT" and group["representative_changed"]
+    now = client.get(A + "/snapshot", headers=u).json()
+    assert now["representative"] is None and now["profile_revision"] == 2
+    assert all(r.get("code") != "C08" for r in now["records"])
+
+
+def test_same_second_concurrent_and_expired_restore(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    u = client.auth_for("parallel")
+    first = body(1, length_cm="1")
+    second = body(2, length_cm="2")
+    for p in (first, second):
+        p["evidence"].update(
+            precision="SECOND", local_day="2026-01-01", local_time="00:00:00", offset_min=480
+        )
+    with ThreadPoolExecutor(4) as pool:
+        replies = list(
+            pool.map(lambda p: client.post(C, headers=u, json=p), [first, second, first, second])
+        )
+    assert {r.status_code for r in replies} == {200}
+    assert {r.json()["commit_seq"] for r in replies} == {1, 2}
+    assert drain(Session, "parallel") == 2
+    results = client.get(A + "/snapshot", headers=u).json()
+    assert sorted(r["code"] for r in results["records"] if r["type"] == "event") == ["A01", "A02"]
+    cid = replies[0].json()["catch_id"]
+    assert client.delete(C + "/" + cid, headers=u).status_code == 204
+    with Session.begin() as db:
+        execute(db, "UPDATE fish_catches SET deleted_at=now()-interval '8 days' WHERE id=:cid", cid=cid)
+    r = client.post(C + "/" + cid + "/restore", headers=u, json=dict(op_id="late", base_revision=2))
+    assert r.status_code == 410 and r.json()["detail"] == "RESTORE_EXPIRED"
+
+
+def test_E05_variant_owner_and_invalid_selection(client):
+    u = client.auth_for("variants")
+    for i, sp in enumerate(["grass_carp", "grass_carp", "mud_carp", "mud_carp"], 1):
+        saved = client.post(C, headers=u, json=body(i, sp, length_cm=str(i), weight_kg=str(i))).json()
+    drain(Session, "variants")
+    choice = dict(slot_key="E05", op_id="wear", profile_revision=0)
+    for invalid in [None, "neutral", "yellowcheek"]:
+        assert (
+            client.put(
+                A + "/representative", headers=u, json=choice | dict(variant_key=invalid)
+            ).status_code
+            == 422
+        )
+    assert (
+        client.put(
+            A + "/representative", headers=u, json=choice | dict(variant_key="mud_carp")
+        ).status_code
+        == 200
+    )
+    assert client.delete(C + "/" + saved["catch_id"], headers=u).status_code == 204
+    drain(Session, "variants")
+    state = client.get(A + "/snapshot", headers=u).json()
+    assert state["representative"] is None
+    slot = next(v for v in state["records"] if v["type"] == "slot" and v["id"] == "E05")
+    assert slot["variants"] == ["grass_carp"] and slot["count"] == 1
+
+
+def test_reject_unverified_time_and_legacy_measure(client):
+    u = client.auth_for("legacy")
+    request = body(1)
+    request.update(classifier_result={"weight_kg": 8, "length_cm": 250}, location="lake", story="city")
+    assert client.post(C, headers=u, json=request).status_code == 200
+    drain(Session, "legacy")
+    before = client.get(A + "/snapshot", headers=u).json()
+    assert not any(v.get("code") in {"B05", "B06", "C01", "C04"} for v in before["records"])
+    with Session.begin() as db:
+        fact = one(db, "SELECT data FROM ac.fact WHERE owner='legacy'").data
+        assert fact["g"] is None and fact["cm"] is None and fact["city"] is None and fact["water"] is None

@@ -77,6 +77,10 @@ def main():
                 AC_WORKER="1",
                 REGISTRY_DB_URL=f"postgresql+psycopg://postgres:{secret}@127.0.0.1:{port}/ac_lab",
             )
+            if os.getenv("AC_WIRE_DIR"):
+                output = Path(os.environ["AC_WIRE_DIR"]).resolve()
+                output.mkdir(mode=0o700, exist_ok=False)
+                env["AC_WIRE_DIR"] = str(output)
             result = subprocess.run(
                 [
                     sys.executable,

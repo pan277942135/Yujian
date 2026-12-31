@@ -3,7 +3,7 @@
 import os
 from collections import defaultdict
 
-from .engine import VERSION, evaluate, operation_proof, ordered
+from .engine import DEPENDENCIES, FAMILIES, VERSION, affected, evaluate, operation_proof, ordered
 from .store import archive, execute, one, encode, publish, require_lab
 
 
@@ -11,8 +11,12 @@ def projection(state, entry, epoch):
     delta = entry.delta
     facts = state.setdefault("facts", {})
     row = delta.get("fact")
+    before = facts.get(row["id"]) if row else None
+    families = affected(before, row, delta)
     if row:
-        facts[row["id"]] = row
+        # The immutable change has all provenance. Keep only evaluator inputs in the checkpoint.
+        fields = {"id", "revision", "active", "origin", "seq", *DEPENDENCIES}
+        facts[row["id"]] = {k: v for k, v in row.items() if k in fields and v is not None}
     for name in ("anchor", "opened"):
         if name in delta:
             state[name] = delta[name]
@@ -21,8 +25,17 @@ def projection(state, entry, epoch):
     events = previous.get("event", {})
 
     def replay():
-        return evaluate(
-            epoch, facts, proofs=proofs, anchor=state.get("anchor"), opened=state.get("opened")
+        changed = set().union(*(FAMILIES[k] for k in families))
+        retained = {
+            k: v for k, v in events.items() if v["state"] == "ACTIVE" and v["code"] not in changed
+        }
+        return retained | evaluate(
+            epoch,
+            facts,
+            proofs=proofs,
+            anchor=state.get("anchor"),
+            opened=state.get("opened"),
+            families=families,
         )
 
     active = replay()
@@ -100,7 +113,7 @@ def projection(state, entry, epoch):
         event_ids=[e["event_id"] for e in fresh],
         primary=next(iter(main), None),
         summary=main[1:3],
-        mode=entry.kind,
+        mode=row["origin"] if entry.kind == "CREATE" else entry.kind,
         highest={
             code: max(e["tier"] for e in fresh if e["code"] == code)
             for code in ("B05", "B06", "D05")

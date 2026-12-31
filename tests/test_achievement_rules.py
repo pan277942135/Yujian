@@ -273,3 +273,92 @@ def test_place_time_and_count_thresholds():
             for e in run(*[fact(i, None, i, city=str(i), province=str(i)) for i in range(1000)])
             if e["code"] == code
         ] == CONFIG["thresholds"][code]
+
+
+def test_incremental_matches_full_replay_on_mixed_revisions():
+    from random import Random
+    from types import SimpleNamespace
+    from app.achievements.engine import FAMILIES
+    from app.achievements.worker import projection
+
+    assert set().union(*FAMILIES.values()) == RULES.keys()
+    assert sum(map(len, FAMILIES.values())) == len(RULES)
+    random = Random(906)
+    state, facts, proofs, ever = {}, {}, {}, set()
+    for seq in range(1, 161):
+        i = seq if seq <= 35 else random.randint(1, 35)
+        key = str(i)
+        if key not in facts:
+            r = fact(
+                i,
+                random.choice([None, *SPECIES]),
+                random.randrange(400),
+                water=str(random.randrange(5)),
+                city=str(random.randrange(3)),
+                province=str(i % 4),
+                cm=str(i + 10),
+                g=str(i * 10),
+                revision=1,
+            )
+            kind = "CREATE"
+        else:
+            r = facts[key].copy()
+            kind = "PATCH"
+            r["revision"] += 1
+            field = random.choice(
+                ["species", "active", "local_day", "water", "cm", "g", "city", "water_type", "province"]
+            )
+            r[field] = {
+                "species": random.choice([None, *SPECIES]),
+                "active": not r["active"],
+                "local_day": random.choice([None, "2025-10-11", "2026-01-01"]),
+                "water": str(seq % 3),
+                "cm": str(seq),
+                "g": str(seq * 500),
+                "city": str(seq % 10),
+                "water_type": "LAKE",
+                "province": str(seq % 8),
+            }[field]
+        facts[key] = r
+        entry = SimpleNamespace(
+            id=key, kind=kind, delta={"fact": r}, group_id="g" + str(seq), actor="test"
+        )
+        projection(state, entry, "epoch")
+        expected = evaluate("epoch", facts, proofs=proofs)
+        if kind == "CREATE":
+            proof = operation_proof(r, expected, ever, facts)
+            if proof:
+                proofs[key] = proof
+                expected = evaluate("epoch", facts, proofs=proofs)
+        ever.update(expected)
+        recorded = state["entities"]["event"]
+        assert recorded.keys() == ever
+        assert {k for k, v in recorded.items() if v["state"] == "ACTIVE"} == expected.keys(), seq
+        for k, ref in expected.items():
+            assert {field: recorded[k][field] for field in ref} == ref, (seq, k)
+            assert recorded[k]["sources"] == [facts[cid]["revision"] for cid in ref["refs"]]
+        assert {k for k, v in state["entities"]["slot"].items() if v["state"] == "ACTIVE"} == {
+            v["slot"] for v in expected.values() if v["slot"]
+        }
+
+
+def test_first_edition_and_current_T07_Q06():
+    from types import SimpleNamespace
+    from app.achievements.worker import projection
+
+    state = {}
+
+    def step(row, kind):
+        entry = SimpleNamespace(
+            id=row["id"], kind=kind, delta={"fact": row}, group_id=str(row["seq"]), actor="test"
+        )
+        return projection(state, entry, "epoch")
+
+    rows = [fact(i, sp, i, revision=1) for i, sp in enumerate(THEMES["T07"]["members"], 1)]
+    for row in rows:
+        step(row, "CREATE")
+    work = state["entities"]["work"]["theme/T07"]
+    assert work["first"] == ["1", "2"] and work["current"] == ["1", "2", "3"]
+    step(rows[0] | {"active": False, "revision": 2}, "DELETE")
+    work = state["entities"]["work"]["theme/T07"]
+    assert work["first"] == ["2"] and work["current"] == ["2", "3"]
