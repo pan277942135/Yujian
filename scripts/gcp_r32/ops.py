@@ -525,6 +525,44 @@ def rollback(owner):
         g("iam", "service-accounts", "disable", sa)
 
 
+def snapshot():
+    st = json.loads(state.read_text())
+    report = json.loads((OUT / "audit.json").read_text())
+    assert st["verified"] == st["candidate"] == report["revision"]
+    assert get("run", "revisions", "describe", st["verified"], region)["status"][
+        "imageDigest"
+    ].endswith(st["pin"].split("@")[1])
+    rows = json.loads((OUT / "object-status.json").read_text())
+    data = dict(
+        access=g("auth", "print-access-token"),
+        pw=g("secrets", "versions", "access", "1", "--secret=" + secret),
+        instance=instance,
+        objects={r["reference"]: r["state"] for r in rows},
+    )
+    result = call(
+        "sudo",
+        "-n",
+        "docker",
+        "run",
+        "--rm",
+        "-i",
+        "--network=host",
+        "-v",
+        str(Path(__file__).with_name("snapshot.py").resolve()) + ":/snapshot.py:ro",
+        st["image"],
+        "python",
+        "/snapshot.py",
+        data=json.dumps(data).encode(),
+    )
+    values = json.loads(result)
+    assert all(
+        report["totals"][k] == values[k]
+        for k in ("users", "catches", "species", "active_slots")
+    )
+    (OUT / "snapshot.json").write_text(result)
+    print(values)
+
+
 if __name__ == "__main__":
     if not __debug__:
         sys.exit(64)
@@ -537,5 +575,6 @@ if __name__ == "__main__":
     elif action == "verify":
         verify(owner)
         subprocess.run([sys.executable, "scripts/gcp_r32/audit.py"], check=True)
+        snapshot()
         subprocess.run([sys.executable, "scripts/gcp_r32/results.py"], check=True)
         sys.exit("BLOCKED browser and acceptance evidence required")

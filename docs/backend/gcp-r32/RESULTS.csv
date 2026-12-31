@@ -1,0 +1,29 @@
+case_id,status,environment,revision,evidence,reason
+A01,PASS,clone,2872595,guard.py,独立目录且改动限白名单
+A02,PASS,PREVIEW,00004-fal,verify+audit,匿名与无效移动凭证均拒绝
+A03,PASS,PREVIEW+offline,00004-fal,verify+auth_probe,线上伪造头拒绝且离线签名测试覆盖错误受众过期和不同主体
+A04,BLOCKED,PREVIEW,00004-fal,live,所有者凭据自动化已验证但待本人浏览器确认
+A05,BLOCKED,PREVIEW,00004-fal,auth_probe,未提供第二人工身份与撤权窗口
+A06,PASS,PG15,00004-fal,snapshot+audit,可重复读事务独立聚合与概览函数及现场分页一致
+A07,PASS,PREVIEW,00004-fal,audit+live,脱敏检索分页及详情
+A08,PASS,PREVIEW+PG15,00004-fal,audit+fixture,用户关联和过滤及合成软删除测试
+A09,BLOCKED,PREVIEW,00004-fal,live+probe,三类媒体现场抽样成功且本地未授权拒绝但缺第二现场身份
+A10,PASS,PREVIEW,00004-fal,snapshot+audit,六槽旧卡和版本绑定核对且版本列表保留其他角色
+A11,PASS,PREVIEW,00004-fal,history_check+audit,历史45中当前17其余28本次无新增缺失
+A12,PASS,PG15,00004-fal,grants+audit,核验角色继承和有效列及写与序列权限且读服务无写路由
+A13,PASS,PREVIEW+offline,00004-fal,fixture+audit,跨用户前缀跨桶URL穿越无效类型均拒绝
+A14,NOT_RUN,PREVIEW,00004-fal,live,退出和无缓存头已验证但未完整实测后退缓存
+A15,PASS,PREVIEW,00004-fal,system log+audit+snapshot,部署启动4.57秒并发4共8次健康请求全成功实测连接2含对账连接
+A16,PASS,GCP,00004-fal,plan,原私有服务00001-25p未变且未对手机网关执行操作
+A17,NOT_RUN,PREVIEW,00004-fal,00002-fol,无流量故障候选隔离成功未主动切回首版演练
+A18,PASS,PREVIEW+offline,00004-fal,live+browser,1440及375真实详情和合成空态重试分页
+B01,BLOCKED,isolated PG15,2872595,rehearse,演练默认禁写通过无生产写身份
+B02,BLOCKED,isolated PG15,2872595,rehearse,临时库模拟桶验证坏文件超限和幂等无生产写授权
+B03,BLOCKED,isolated PG15,2872595,rehearse,演练拒绝同人审核和被拒版本发布无真实双人身份
+B04,BLOCKED,isolated PG15,2872595,rehearse,九角色状态演练通过未接实际发布表和移动缓存
+B05,BLOCKED,isolated PG15,2872595,rehearse,并发一次成功一次409无真实写入窗口
+B06,BLOCKED,isolated PG15,2872595,rehearse,损坏对象被拒绝未实测生产事务中断
+B07,BLOCKED,isolated PG15,2872595,rehearse,模拟恢复版本和指针未验证真实媒体恢复
+B08,BLOCKED,isolated PG15,2872595,rehearse,演练专用账号版本递增未实测真实令牌
+B09,BLOCKED,Android,none,scope,严格隔离未操作Android
+B10,BLOCKED,GCP,00004-fal,target.json,无对象时窗操作身份及回退授权保持关闭

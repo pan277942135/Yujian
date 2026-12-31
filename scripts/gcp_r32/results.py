@@ -13,6 +13,8 @@ verified = {
     "A08": "per-user counts and catch filters",
     "A13": "media path and kind rejection",
 }
+if (out / "snapshot.json").exists():
+    verified["A06"] = "snapshot.json and audit.json"
 blocked = {
     "A04": "等待所有者本人浏览器确认",
     "A05": "缺未授权第二身份及撤权窗口",
