@@ -337,3 +337,30 @@ form.filters + #content .records{margin:0;border-radius:0 0 14px 14px}
 .todos p{margin:0;padding:14px 0}
 .todos h2{padding:0 0 10px}
 @media(max-width:880px){.records:has(.filters) .scroll{max-height:60vh}.records .filters{padding-block:11px}.records td{padding:12px 10px}}
+/* Keep both review images on the same row, with the editable reason below. */
+dialog.batch{width:min(1030px,96vw);min-height:min(302px,90dvh)}
+.batch .head button{margin-left:auto}
+.batch input[placeholder]{width:min(225px,100%);display:inline-block;margin-right:10px}
+.batch .drop{margin:14px 8px 14px 0}
+.batch .batchActions{border-top:1px solid #e1e8e9;padding-top:10px}
+.batch .batchActions small{margin-top:4px}
+.comparing .head h2:after{content:" · 核对版本"}
+.comparing .head button:not(:last-child),.comparing .stage button{display:none}
+.comparing .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 37vh auto auto auto auto;gap:6px 12px;padding:18px 21px;min-height:calc(37vh + 210px)}
+.comparing .pad,.comparing .reviewed{display:contents}
+.comparing .stage{grid-area:2/1;min-height:0;border-radius:10px}
+.comparing .stage:before,.comparing .reviewed:before{content:none}
+.comparing .split:before,.comparing .split:after{content:'当前素材';grid-area:1/1;align-self:end}
+.comparing .split:after{content:'目标版本';grid-column:2}
+.comparing .reviewed canvas{grid-area:2/2;display:block;background:#edf3f5;border-radius:10px;margin:0}
+.comparing .reviewed strong,.comparing .reviewed p{display:none}
+.comparing .pad .copy,.comparing .pad input[aria-label]{grid-column:1/-1;margin:0;align-self:center}
+.comparing .reviewed .main,.comparing .reviewed .backEdit{grid-row:6;justify-self:start;align-self:end;margin:0}
+.comparing .reviewed .backEdit{grid-column:1;justify-self:end}
+.comparing .reviewed .main{grid-column:2}
+@media(min-width:881px) and (max-width:1150px){dialog.batch{min-height:min(324px,90dvh)}}
+@media(max-width:880px){
+ dialog.batch{width:100%;min-height:min(365px,94dvh)}
+ .comparing .split{grid-template-rows:auto 25vh auto auto auto auto;min-height:calc(25vh + 230px);padding:12px;gap:6px}
+ .comparing .stage img,.comparing .reviewed canvas{height:25vh}
+}

@@ -502,15 +502,17 @@
     el(d, 'button', '多选图片', {
       className: 'drop'
     }).onclick = () => files.click()
-    const reason = el(d, 'input', '', {
+    const actions = el(d, 'div', '', {className: 'batchActions'})
+    const reason = el(actions, 'input', '', {
       placeholder: '批量操作原因',
       maxLength: 150
     })
-    const save = el(d, 'button', '保存选中草稿', {
+    const save = el(actions, 'button', '保存选中草稿', {
         className: 'main'
       }),
-      retry = el(d, 'button', '仅重试失败项')
-    el(d, 'button', '取消余项').onclick = () => stop = true
+      retry = el(actions, 'button', '仅重试失败项')
+    el(actions, 'button', '取消余项').onclick = () => stop = true
+    el(actions, 'small', '不会自动发布。请逐张核对图片和文案。')
     const msg = el(d, 'p'),
       out = el(d, 'div')
 

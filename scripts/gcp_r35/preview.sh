@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 port=8395
-if [[ ${1:-} == --navigation-only ]]; then port=8396; fi
+if [[ ${1:-} == --navigation-only || ${1:-} == --media-only ]]; then port=8396; fi
 kit=docs/backend/gcp-r35
 out=$(mktemp -d)
 echo "$out"
@@ -26,6 +26,7 @@ done
 sed -e "s/8183/$port/g" -e '/^    q = new/,$d' -e '/headers = a.all_headers()/a\    if "write" in a.url and headers.get("origin")==origin: headers["sec-fetch-site"]="same-origin"' scripts/gcp_r32/web/browser_check.py > "$out/browser.py"
 if [[ ${1:-} == --navigation-only ]]; then sed -i '/p.on("dialog", lambda d: d.accept())/d' "$out/browser.py"; fi
 check=check
+if [[ ${1:-} == --media-only ]]; then check=media; fi
 if [[ ${1:-} == --navigation-only ]]; then check=navigation; fi
 if [[ ${1:-} == --batch-only ]]; then check=batch; fi
 cat "scripts/gcp_r35/$check.py.inc" >> "$out/browser.py"

@@ -151,7 +151,20 @@
     def pointers():
         return p.evaluate("""async()=>Object.fromEntries((await (await fetch('api/v1/slots')).json()).items.map(r=>[r.id+'/'+r.role,[r.ref,r.reference,r.generation]]))""")
     before=pointers()
+    # A visible synthetic target distinguishes missing previews from transparency.
+    upload=base64.b64decode(p.evaluate("""() => {
+        const canvas=document.createElement('canvas')
+        canvas.width=canvas.height=500
+        const ctx=canvas.getContext('2d')
+        ctx.fillStyle='#126f72'
+        ctx.fillRect(0,0,500,500)
+        ctx.fillStyle='white'
+        ctx.font='32px sans-serif'
+        ctx.fillText('隔离测试 · HERO',100,250)
+        return canvas.toDataURL().split(',')[1]
+    }"""))
     p.get_by_text('批量选图').click()
+    snap('batch')
     from pathlib import Path
     folder=Path(out)/'testdir'/'bighead_carp'
     folder.mkdir(parents=True)
@@ -169,7 +182,6 @@
 
     p.locator('input[title=平铺文件]').set_input_files([dict(name=n,mimeType='image/png',buffer=upload) for n in ('crucian_carp__HERO.png','bad.png')])
     p.get_by_text('跳过',exact=False).first.wait_for()
-    snap('batch')
     p.locator('dialog input[type=checkbox]').first.check()
     p.get_by_placeholder('批量操作原因').fill('合成批量')
     p.get_by_text('保存选中草稿').click()
