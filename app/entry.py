@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from app.historical_duplicate_closure import write_fence_active
 from app.detector_runtime import load_detector
 from app.main import app, templates as main_templates
+from app.fishpose.router import router as fishpose_router
 from app.platform.routes.api import router as platform_api_router
 from app.platform.routes.portrait import router as platform_portrait_router
 from app.platform.routes.qwen_image_edit_lab import router as qwen_image_edit_lab_router
@@ -212,3 +213,4 @@ app.include_router(bside_visual_api_router)
 app.include_router(bside_assets_router)
 app.include_router(platform_api_router)
 app.include_router(model_publish_router)
+app.include_router(fishpose_router)

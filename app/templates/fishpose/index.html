@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鱼体姿态实验室 · 渔见</title>
+<link rel="stylesheet" href="/static/fishpose/pose.css">
+<script type="module" src="/static/fishpose/app.js"></script>
+</head>
+<body class="fp-shell">
+<header></header>
+<div class="fp">
+<main class="wrap">
+<div class="spread title">
+<div class="brand">
+<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#087b70"/><path d="M6 20 Q16 6 28 19 L35 12 L34 27 L28 21 Q16 34 6 20Z" fill="#cbfff3"/><circle cx="13" cy="19" r="2.1" fill="#115253"/></svg>
+姿态实验室 <span class="ver">R3.1</span><small id="identity"></small>
+</div>
+<button id="how" class="bare">使用说明</button>
+</div>
+<nav id="tabs" aria-label="实验室导航"></nav>
+<div id="notice" class="notice" hidden role="alert"></div>
+<div id="main" aria-live="polite">正在读取任务…</div>
+</main>
+<dialog id="editor">
+<div class="spread dhead"><h2 id="fileLabel"></h2>
+<div class="ops">
+<button id="last">上一条</button>
+<button id="next">下一条</button>
+<button id="closeE">关闭</button></div></div>
+<div class="editarea">
+<div>
+<div class="spread ops">
+<div class="ops">
+<button id="three">三点方向</button>
+<button id="six">六点审核</button></div><span id="editState" class="chip"></span></div>
+<div class="stage"><canvas id="editCanvas"></canvas></div>
+<div class="spread note">
+<div class="ops">
+<button id="edView">看蒙版</button>
+<button id="zoom">放大 2×</button>
+<button id="hide">隐藏标记</button>
+<button id="candidate">看候选</button>
+<button id="pan">平移</button></div><span id="resolution" class="meta"></span></div>
+<details id="maskTools"><summary>修正蒙版</summary>
+<div class="ops">
+<button id="brush">保留鱼体</button>
+<button id="rubber">去除杂物</button><input id="radius" type="range" min="3" max="60" value="16" aria-label="笔刷千分比">
+<button id="discardMask">取消笔迹</button>
+<button id="saveMask" class="soft">保存新版本</button></div>
+<small>先存草稿。画笔大小按图像长边的千分比计算。改后需重审，预标需重新运行。</small></details>
+<details id="history"><summary>修订记录与规则依据</summary>
+<div id="log"></div></details>
+<div id="message" role="status"></div></div>
+<div class="side"><canvas id="zoomPreview"></canvas>
+<div class="spread"><b id="result"></b><span id="count" class="meta"></span></div>
+<div class="ops">
+<button id="flipH">头尾互换 H</button>
+<button id="flipB">背腹互换 B</button>
+<button id="reset">重置为候选</button></div>
+<div class="pointGrid" id="pt"></div>
+<div class="infobox" id="advice"></div>
+<div class="ops">
+<button id="vis">可见</button>
+<button id="occ">遮挡可定位</button>
+<button id="missing">缺失</button>
+<button id="erase">清除此点</button>
+<button id="undoE">撤销</button></div>
+<select id="issue" aria-label="问题标签"><option value="">添加问题标签（可选）</option><option>头尾反了</option><option>背腹反了</option><option>点位偏差</option><option>夹具或手干扰</option><option>尾部截断</option><option>分离错误</option><option>多鱼混入</option><option>不是鱼</option><option>看不清</option><option>眼斑</option><option>横漂风险</option><option>需要裁决</option></select></div></div>
+<div class="spread dfoot">
+<div class="flex">
+<button id="defer">待定</button>
+<button id="reject">排除</button></div>
+<div class="flex">
+<button id="partial">保存部分</button>
+<button id="draft">存草稿</button>
+<button id="approveE" class="main">确认并继续</button></div></div></dialog>
+<dialog id="batchDialog"><h2 id="btitle"></h2><p id="btext"></p>
+<div class="flex">
+<button id="bcancel">取消</button>
+<button id="bok" class="main">确定</button></div></dialog>
+
+<dialog id="help">
+<h2>每条鱼，只核对看得见的点</h2>
+<p><b>先看目标框。</b> 青色标记吻端，金色标记尾端，蓝色标记背侧。虚线点为待核实建议。逐张核对三点与转正结果后，再勾选可快审项。批量仅记录方向。</p>
+<p><b>精调。</b> 点图放置，拖动点位或用方向键微移，按 Shift 加速。1–9 选点，H 换头尾，B 换背腹，Ctrl / Cmd + Z 撤销。放大后可切换平移。Enter 确认并继续，Esc 退出。</p>
+<p><b>六点审核。</b> 按 1、2、3、4、7、9 顺序核实。清晰可见记 2，遮挡可定位记 1，缺失需选原因并记 0。未审留空。不能定位时保存部分，不要猜测尾端。</p>
+<p><b>独立盲标。</b> 盲标只看原图，不显示预测、转正提示或他人记录。草稿保存至当前任务。审核不改变上游图片、鱼种、框或训练资格。</p>
+<button id="hc" class="main">知道了</button>
+</dialog>
+<dialog id="sheet"><h2 id="sheetTitle"></h2><div id="sheetBody"></div><div class="flex"><button id="closeSheet">关闭</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+</div>
+</body></html>

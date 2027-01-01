@@ -1,0 +1,368 @@
+import {$,h,div,small,states,session,copy,reason,enc,ask,version,request,writable,error,notice,toast,button,select,root,refresh,title,admin} from './common.js'
+import {confirmed,initial,orientation,flip,paint,preview,loadMedia,visible} from './paint.js'
+import {issues,openEditor,discardEditor,edited} from './editor.js'
+
+const filters=[['','全部'],['pending','待审'],['safe','可快审'],['attention','需细看'],['reviewed','已确认'],['hold','待定'],['excluded','排除'],['draft','草稿'],['failed','仅失败']]
+const PAGE=24
+const drafts=new Map(), selected=new Set(), rendered=new Map(), failures=new Map()
+let rows=[], query, grid, samples, total, view, loading, undoId, offset, taskName, mode, quantity, taskOwner, openRow
+const countEl=(tag,id,cls,...text)=>Object.assign(h(tag,cls,...text),{id})
+const idOf=r=>r.assignment_id || r.id
+const getPoints=r=>drafts.get(idOf(r))?.points || initial(r)
+const allowed=r=>['admin','reviewer'].includes(session.role) && r.safe && !r.blind && !r.stale && !drafts.has(idOf(r)) && r.prediction?.route==='TURN' && r.status==='pending'
+const locked=r=>session.role==='judge' || r.case_state || (r.blind && !['pending','draft','hold'].includes(r.status))
+const safeToSelect=r=>samples ? admin() && !r.blind && !r.revision : writable() && allowed(r) && rendered.get(idOf(r))?.media?.mask && !failures.has(idOf(r))
+function label(r) {
+  if (failures.has(idOf(r))) return '读取或提交失败'
+  if (drafts.has(idOf(r))) return '未保存'
+  if (r.complete) return '六点完整'
+  if (r.status!=='pending') return states[r.status]||r.status
+  if (r.blind) return '独立盲标'
+  return allowed(r)?'可快审':'需细看'
+}
+function hints(r) {
+  return [r.multi?'多鱼':'',r.edge?'触边':'',r.blind?'盲标':r.prediction?.why||'未计算',...(r.prediction?.risks||[]),r.reason].filter(Boolean).join(' · ')
+}
+function updateSelection() {
+  const eligible=rows.filter(safeToSelect)
+  const ids=new Set(eligible.map(idOf))
+  for (const id of selected) if (!ids.has(id)) selected.delete(id)
+  const n=selected.size, all=$('selectAll')
+  all.checked=n>0 && n===eligible.length
+  all.indeterminate=n>0 && n<eligible.length
+  all.disabled=!eligible.length
+  $('approveM').disabled=!n
+  $('approveM').textContent=(samples?'创建私有批次':'通过选中三点')+(n?' · '+n:'')
+  $('undoB').disabled=!undoId || !writable()
+  for (const [id,entry] of rendered) {
+    entry.card.classList.toggle('chosen',selected.has(id))
+    entry.pick.checked=selected.has(id)
+    entry.pick.disabled=!ids.has(id)
+    entry.pick.title=ids.has(id)?'选择此项':hints(entry.r) || '不符合批量条件'
+  }
+  if (samples) $('gap').textContent='计划 '+quantity.value+' · 已选 '+n+' · 缺口 '+Math.max(0,Number(quantity.value)-n)
+  else $('skip').textContent='本页可批审 '+eligible.length+' / '+rows.length+' · 未保存 '+drafts.size
+}
+function image(entry) {
+  const r=entry.r,pts=getPoints(r)
+  const message=failures.get(idOf(r))
+  paint(entry.photo,r,entry.media,pts,{layer:view.value,message})
+  preview(entry.preview,r,entry.media,pts)
+  entry.caption.textContent=r.blind?'盲标':(orientation(r,pts).angle==null?'原姿':'转正')+(entry.media?.mask?'':' · 原图')
+}
+function redraw(entry) {
+  const r=entry.r,pts=getPoints(r),id=idOf(r),draft=drafts.has(id),done=r.complete || ['six_reviewed','direction_reviewed'].includes(r.status)
+  const canEdit=writable() && !locked(r)
+  const ready=entry.media && !entry.media.warning
+  entry.chip.textContent=label(r)
+  entry.chip.className='chip '+(draft?'risk':done?'done':allowed(r)?'good':'risk')
+  const info=entry.row
+  info.replaceChildren()
+  const line=div('subtle',hints(r))
+  line.title=line.textContent
+  const angle=r.blind?'仅看原图':orientation(r,pts).text
+  info.append(div('info',h('b','',angle),line,small([r.split,r.prediction?.route,r.blind?'':r.prediction?.retention!=null?'保留 '+(100*r.prediction.retention).toFixed(1)+'%':'','已核 '+pts.filter(confirmed).length+'/9'].filter(Boolean).join(' · '))))
+  if (entry.media?.warning) info.append(div('inline-error',entry.media.warning))
+  if (failures.has(id)) info.append(div('inline-error',failures.get(id)),button('重试读取',()=>read(entry),'soft'))
+  const edit=()=>enter(r)
+  if (samples) {
+    info.append(div('flex note',button('查看实例',edit,'soft'),small('来源 '+r.source+' · '+r.permission)))
+  } else {
+    const quick=allowed(r) && ready && !failures.has(id)
+    info.append(
+      div('actions',button('头尾反',()=>adjust(entry,true),'',!canEdit || !visible(pts[0]) || !visible(pts[1])),
+        button('背腹反',()=>adjust(entry,false),'',!canEdit || (!visible(pts[2]) && !visible(pts[8]))),
+        button('微调',edit,'soft')),
+      div('approvals',button(quick?'正确 · 通过三点':done?'已确认 · 查看':'逐点核对',quick?()=>single(entry,'submit'):edit,'grow '+(done?'soft':'main'),quick && !canEdit),
+        button('待定',()=>single(entry,'hold'),'',!canEdit),button('排除',()=>single(entry,'excluded'),'',!canEdit)))
+    if (draft) info.append(div('ops note',button('撤销修正',()=>{drafts.delete(id);redraw(entry)},'bare'),button('存草稿',()=>single(entry,'save_draft'),'soft')))
+  }
+  image(entry)
+  updateSelection()
+}
+function adjust(entry,head) {
+  const points=copy(getPoints(entry.r))
+  flip(points,head)
+  drafts.set(idOf(entry.r),{points,revision:entry.r.revision})
+  redraw(entry)
+}
+async function single(entry,action) {
+  const r=entry.r
+  const note=action==='excluded' || action==='hold'?await reason(action==='hold'?'待定原因':'排除原因',issues):''
+  if (note==null) return
+  const points=getPoints(r).map((p,i)=>action==='submit' && i<3 ? {...p,reviewed:true} : confirmed(p)?p:null)
+  try {
+    const item=await request('/assignments/'+enc(r.assignment_id)+'/revisions',{...version(r),action,mode:'three',reason:note,points})
+    if (!entry.card.isConnected || r!==entry.r) return
+    updated(item)
+    await refresh()
+    progress()
+    toast(states[item.status]||'已保存')
+  } catch(err) {
+    failures.set(idOf(r),err.message)
+    redraw(entry)
+    throw err
+  }
+}
+function updated(item) {
+  const id=idOf(item), entry=rendered.get(id)
+  drafts.delete(id)
+  selected.delete(id)
+  failures.delete(id)
+  if (!entry) return
+  const old=entry.r
+  rows[rows.indexOf(old)]=item
+  entry.r=item
+  redraw(entry)
+  if (old.mask_version!==item.mask_version) read(entry)
+}
+async function read(entry) {
+  entry.controller?.abort()
+  entry.media?.close()
+  entry.media=null
+  const c=entry.controller=new AbortController()
+  const timeout=setTimeout(()=>c.abort(),16000)
+  try {
+    const data=await loadMedia(entry.r,false,c.signal)
+    if (entry.controller!==c || !entry.card.isConnected) {data.close();return}
+    failures.delete(idOf(entry.r))
+    entry.media=data
+  } catch(err) {
+    if (entry.controller!==c || !entry.card.isConnected) return
+    failures.set(idOf(entry.r),c.signal.aborted?'图像超时':err.message)
+  } finally { clearTimeout(timeout) }
+  redraw(entry)
+}
+const resize=new ResizeObserver(changes=>{
+  for (const {target} of changes) {
+    const item=rendered.get(target.dataset.id)
+    if (item) image(item)
+  }
+})
+const lazy=new IntersectionObserver(changes=>{
+  for (const {target,isIntersecting} of changes) {
+    if (!isIntersecting) continue
+    lazy.unobserve(target)
+    const item=rendered.get(target.dataset.id)
+    if (item) read(item)
+  }
+},{rootMargin:'450px'})
+function card(r) {
+  const pick=Object.assign(h('input','pick'),{type:'checkbox',disabled:true})
+  pick.onchange=()=>{if (pick.checked) selected.add(idOf(r));else selected.delete(idOf(r));updateSelection()}
+  const chip=h('span','chip')
+  const photo=h('canvas','photo'),pv=h('canvas','preview'),caption=h('span','caption')
+  const label=h('label','name',pick,r.species+' · '+r.scene)
+  label.title=r.id
+  const row=div('row')
+  const box=h('article','card',div('spread ctop',label,chip),photo,div('band',pv,caption),row)
+  const entry={card:box,photo,caption,preview:pv,pick,chip,row,r}
+  box.dataset.id=idOf(r)
+  photo.setAttribute('role','button')
+  photo.setAttribute('aria-label','打开原图精调 · '+label.textContent)
+  photo.tabIndex=0
+  photo.onclick=pv.onclick=()=>enter(entry.r)
+  photo.onkeydown=ev=>{if (ev.key==='Enter' || ev.key===' ') {ev.preventDefault();enter(entry.r)}}
+  rendered.set(idOf(r),entry)
+  grid.append(box)
+  redraw(entry)
+  resize.observe(box)
+  lazy.observe(box)
+}
+function release() {
+  lazy.disconnect()
+  resize.disconnect()
+  for (const entry of rendered.values()) {
+    entry.controller?.abort()
+    entry.media?.close()
+    entry.photo.width=entry.preview.width=1
+  }
+  rendered.clear()
+  selected.clear()
+}
+function url(r) {
+  const params=new URLSearchParams(query)
+  if (r) params.set('assignment',idOf(r))
+  return root+(samples?'/samples':'/review')+(r&&!samples?'/'+enc(r.id):'')+'?'+params
+}
+function enter(r,replace=false) {
+  openRow=r
+  const draft=drafts.get(idOf(r))
+  const row={...r,locked:locked(r) || samples}
+  if (draft) {row.points=draft.points;row.revision=r.revision}
+  if (!samples) {
+    history[replace?'replaceState':'pushState']({editor:true},'',url(r))
+  }
+  openEditor(row,{
+    dirty:!!draft,
+    updated,
+    exit,
+    has:step=>{
+      const i=rows.findIndex(x=>idOf(x)===idOf(r))
+      return i>=0 && (step<0 ? offset+i>0 : offset+i+1<total)
+    },
+    navigate:async step=>{
+      const i=rows.findIndex(x=>idOf(x)===idOf(r))
+      let next=rows[i+step]
+      if (!next) {
+        const start=step>0?offset+PAGE:Math.max(0,offset-PAGE)
+        await load(start,false)
+        next=step>0?rows[0]:rows.at(-1)
+      }
+      if (next) enter(next,true)
+      else exit(true)
+    }
+  })
+}
+function exit(complete=false) {
+  discardEditor()
+  const entry=openRow && rendered.get(idOf(openRow))
+  openRow=null
+  history.replaceState({},'',url())
+  if (entry) entry.photo.focus({preventScroll:true})
+  if (complete) toast('已保存，本页已到末尾')
+  refresh().then(progress).catch(error)
+}
+function progress() {
+  const counts=session.counts
+  const n=(counts.direction_reviewed||0)+(counts.six_reviewed||0)
+  for (const b of document.querySelectorAll('.fp .filters button[data-status]')) {
+    const key=b.dataset.status
+    b.querySelector('b').textContent=key?counts[key]??'':counts.instances
+  }
+  $('progress').textContent='已确认 '+n+' / '+counts.instances+' 条鱼'
+  $('fill').style.width=Math.min(100,100*n/(counts.instances||1))+'%'
+}
+async function load(start=0,changeURL=true) {
+  loading?.abort()
+  const control=loading=new AbortController()
+  const q=new URLSearchParams(query)
+  q.set('offset',start)
+  q.set('limit',PAGE)
+  const result=await request('/instances?'+q,undefined,control.signal)
+  if (control!==loading) return
+  offset=start
+  query.set('offset',start)
+  total=result.total
+  rows=result.items
+  if (start && !rows.length && total) return load(Math.max(0,start-PAGE),changeURL)
+  release()
+  grid.replaceChildren()
+  rows.forEach(card)
+  if (!rows.length) grid.append(div('empty pane','当前筛选下没有样本'))
+  if (changeURL) history.replaceState({},'',url())
+  $('page').replaceChildren(
+    button('上一页',()=>load(Math.max(0,offset-PAGE)),'',!offset),
+    small((total?offset+1:0)+' – '+(offset+rows.length)+' / '+total),
+    button('下一页',()=>load(offset+PAGE),'',offset+rows.length>=total))
+  updateSelection()
+  progress()
+}
+async function bulk(undo=false) {
+  const items=rows.filter(r=>selected.has(idOf(r)) && safeToSelect(r)).map(r=>({assignment_id:r.assignment_id,...version(r)}))
+  if (!undo && (!items.length || !await ask('确认 '+items.length+' 条鱼的三个点？','仅确认方向，剩余点待补。请确认已逐张核对吻端、尾端与背侧。本页其余 '+(rows.length-items.length)+' 条不提交。'))) return
+  const result=await request(undo?'/bulk/'+enc(undoId)+'/undo':'/bulk',undo?{}:{items})
+  const bad=result.results.filter(v=>v.status!=='success')
+  undoId=undo?null:result.id
+  await refresh()
+  await load(offset)
+  for (const v of bad) {
+    const row=rows.find(r=>r.assignment_id===v.id || r.id===v.id)
+    if (!row) continue
+    selected.add(idOf(row))
+    failures.set(idOf(row),v.reason || v.status)
+  }
+  notice((undo?'撤销':'批量提交')+'成功 '+(result.results.length-bad.length)+' 条'+(bad.length?'，未完成 '+bad.map(z=>z.id+' '+(z.reason||z.status)).join('、'):''))
+}
+async function createBatch() {
+  const ids=rows.filter(r=>selected.has(idOf(r))).map(r=>r.id)
+  if (!taskName.value.trim()) {taskName.focus();return notice('请填写批次名称')}
+  if (!await ask('创建 '+ids.length+' 条私有任务？','计划 '+quantity.value+' 条，本次仅纳入选中的实例。')) return
+  const result=await request('/batches',{name:taskName.value.trim(),ids,mode:mode.value})
+  if (taskOwner.value.trim()) {
+    await request('/batches/'+enc(result.id)+'/assign',{reviewers:taskOwner.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)})
+  }
+  await refresh()
+  notice('已创建 '+taskName.value+' · 接受 '+result.accepted+' · 跳过 '+(Array.isArray(result.skipped)?result.skipped.length:result.skipped))
+  $('notice').append(' ',Object.assign(h('a','','进入批次'),{href:root+'/review?batch='+enc(result.id)}))
+}
+export async function review(isSample,detail) {
+  samples=isSample
+  query=new URLSearchParams(location.search)
+  const assignment=query.get('assignment')
+  query.delete('assignment')
+  if (!query.has('sort')) query.set('sort','pending')
+  title(samples?'样本选择':'鱼体姿态快审',samples?'按组选择已有鱼获，沿用来源及历史划分。':'先看原图上的头、尾、背，再看转正后的鱼。拖动错位的点即可修正。')
+  const fields=div('flex fields')
+  function filter(key,label,options) {
+    const node=select(label,[['',label],...options],query.get(key)||'')
+    node.onchange=()=>{if(node.value)query.set(key,node.value);else query.delete(key);load().catch(error)}
+    fields.append(node)
+  }
+  fields.classList.add('scrollable')
+  filter('batch','我的任务',session.batches.map(b=>[b.id,b.name+' · '+b.count]))
+  filter('species','全部鱼种',Object.entries(session.species).map(([v,n])=>[v,v+' · '+n]))
+  filter('scene','全部场景',session.scenes)
+  filter('split','分组',[['train','开发'],['val','验证'],['test','测试']])
+  if (samples) {
+    filter('source','来源',[session.snapshot])
+    filter('edge','触边',[['1','触边'],['0','未触边']])
+    filter('multi','鱼数',[['1','多鱼'],['0','单鱼']])
+    filter('permission','权限',[session.source_mode==='fixture'?'fixture':'approved'])
+    filter('visibility','可见性',[['2','可见'],['1','遮挡可定位'],['0','缺失']])
+  }
+  const tabs=div('flex filters scrollable')
+  for (const [key,txt] of filters) {
+    const b=button(txt,async()=>{if (key)query.set('status',key);else query.delete('status'); await load();tabs.querySelectorAll('button').forEach(t=>t.className=t===b?'dark':'')},key===(query.get('status')||'')?'dark':'')
+    b.dataset.status=key
+    b.append(h('b','',key?session.counts[key]:session.counts.instances))
+    tabs.append(b)
+  }
+  const check=Object.assign(h('input'),{type:'checkbox',id:'selectAll'})
+  check.onchange=()=>{
+    selected.clear()
+    const groups=new Set()
+    for (const r of rows) if (check.checked && safeToSelect(r) && (!samples || (groups.size<Number(quantity.value) && !groups.has(r.group_key)))) {
+      selected.add(idOf(r));groups.add(r.group_key)
+    }
+    updateSelection()
+  }
+  view=select('图片查看方式',[['photo','标记原图'],['cut','分离鱼体'],['clean','纯原图']],'photo')
+  view.id='view'
+  view.onchange=()=>rendered.forEach(image)
+  const doIt=Object.assign(button('',samples?createBatch:()=>bulk(),'soft'),{id:'approveM'})
+  const undo=Object.assign(button('撤销上步',()=>bulk(true),'bare'),{id:'undoB',hidden:samples})
+  const batch=div('spread batch',div('flex batch',h('label','',check,samples?'按组选取本页':'选择可快审项'),doIt,undo),view)
+  const pane=div('pane',fields,div('spread',tabs,countEl('span','progress','stat')),div('meter',countEl('div','fill')),batch)
+  if (samples) {
+    taskName=Object.assign(h('input'),{placeholder:'批次名称',maxLength:64})
+    taskOwner=Object.assign(h('input'),{placeholder:'审核人账号，逗号分隔'})
+    mode=select('审核方式',[['review','快审'],['blind','双人盲标']],'review')
+    quantity=Object.assign(h('input'),{type:'number',value:'20',min:1,max:24})
+    quantity.setAttribute('aria-label','计划量')
+    quantity.onchange=updateSelection
+    pane.prepend(div('flex fields',taskName,mode,taskOwner,quantity,countEl('small','gap')))
+  } else pane.append(countEl('small','skip'))
+  grid=countEl('div','cards','grid')
+  const legend=div('flex legend')
+  ;['吻端','尾端','背侧'].forEach((name,i)=>{
+    const dot=h('i','dot')
+    dot.style.background=['#42f8cc','#ffc460','#7ec3ff'][i]
+    legend.append(h('span','',dot,name))
+  })
+  legend.append(small('虚线为待核建议'))
+  $('main').append(pane,div('spread',legend,countEl('div','page','flex page')),grid,div('keys','点图进入微调　·　H 对调头尾　·　B 切换背侧　·　1–9 选点　·　方向键微移　·　Enter 确认并继续　·　Esc 关闭'))
+  await load(Number(query.get('offset'))||0,!detail)
+  if (detail) {
+    const r=rows.find(x=>x.id===detail && (!assignment || idOf(x)===assignment)) || await request('/instances/'+enc(detail)+(assignment?'?assignment='+enc(assignment):''))
+    enter(r,true)
+  }
+  window.addEventListener('popstate',()=>{
+    if (openRow) {
+      if (edited()) {history.pushState({editor:true},'',url(openRow));$('closeE').click()}
+      else exit()
+    } else if (location.pathname.startsWith(root+'/review/')) location.reload()
+  })
+  window.addEventListener('beforeunload',ev=>{if (drafts.size) {ev.preventDefault();ev.returnValue=''}})
+  window.addEventListener('pagehide',release)
+}

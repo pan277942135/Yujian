@@ -22,6 +22,7 @@ _NAV_ITEMS = [
     ("/intelligence", "模型智能分析", "prefix"),
     ("/crop-qa", "Crop QA", "prefix"),
     ("/debug/detector-parity", "Detector Parity", "prefix"),
+    ("/legacy/fishpose", "鱼体姿态实验室", "prefix"),
     ("/debug/fish-completion-lab", "鱼体补全实验室 · Fish Completion Lab", "prefix"),
     ("/debug/fish-completion-lab-v02", "自动鱼体资产 · Fish Asset Pipeline V0.2", "prefix"),
     ("/debug/powerpaint-direct-lab", "PowerPaint Direct Lab", "prefix"),
@@ -52,10 +53,14 @@ def _generated_canonical_nav() -> str:
     links = []
     for href, label, mode in _NAV_ITEMS:
         expr = _active_expr(href, mode)
+        if href == "/legacy/fishpose":
+            links.append("{% if fishpose_enabled is defined and fishpose_enabled() %}")
         links.append(
             f'<a href="{href}" class="{{{{ \'active\' if {expr} else \'\' }}}}" '
             f'{{% if {expr} %}}aria-current="page"{{% endif %}}>{label}</a>'
         )
+        if href == "/legacy/fishpose":
+            links.append("{% endif %}")
     return """
 <style id="yujian-unified-nav-style">
   header.app-nav{background:#fff;border-bottom:1px solid #e5e7eb;padding:10px 20px;display:flex;gap:6px;align-items:center;position:sticky;top:0;z-index:50;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -124,6 +129,8 @@ class UnifiedNavLoader(BaseLoader):
 
 def install_unified_nav(templates: Any) -> None:
     """Install the shared navigation exactly once on a Jinja2Templates instance."""
+    from app.fishpose.storage import enabled
+    templates.env.globals["fishpose_enabled"] = enabled
     loader = templates.env.loader
     if loader is None or isinstance(loader, UnifiedNavLoader):
         return

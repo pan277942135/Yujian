@@ -23,6 +23,7 @@
   <a href="/intelligence" class="{{ 'active' if nav_path.startswith('/intelligence') else '' }}">模型智能分析</a>
   <a href="/crop-qa" class="{{ 'active' if nav_path.startswith('/crop-qa') else '' }}">Crop QA</a>
   <a href="/debug/detector-parity" class="{{ 'active' if nav_path.startswith('/debug/detector-parity') else '' }}">Detector Parity</a>
+  {% if fishpose_enabled is defined and fishpose_enabled() %}<a href="/legacy/fishpose" class="{{ 'active' if nav_path.startswith('/legacy/fishpose') else '' }}" {% if nav_path.startswith('/legacy/fishpose') %}aria-current="page"{% endif %}>鱼体姿态实验室</a>{% endif %}
   <a href="/debug/fish-completion-lab" class="{{ 'active' if nav_path.startswith('/debug/fish-completion-lab') else '' }}">鱼体补全实验室 · Fish Completion Lab</a>
   <a href="/debug/fish-completion-lab-v02" class="{{ 'active' if nav_path.startswith('/debug/fish-completion-lab-v02') else '' }}">自动鱼体资产 · Fish Asset Pipeline V0.2</a>
   <a href="/debug/powerpaint-direct-lab" class="{{ 'active' if nav_path.startswith('/debug/powerpaint-direct-lab') else '' }}">PowerPaint Direct Lab</a>
