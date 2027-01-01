@@ -228,3 +228,23 @@ dialog.guideEditor{padding:0;width:min(1030px,96vw);max-height:94dvh}
 .todos a{display:block}
 .todos a:after{content:'查看 →';float:right}
 @media(max-width:880px){.guideEditor .stage{min-height:37vh}.guideEditor .pad{max-height:none}h1 button{font-size:12px;padding:7px}.profile .pair{grid-template-columns:1fr}}
+.view .zoom{height:83vh;max-height:83vh;display:flex}
+.view .zoom img{width:auto;height:auto;flex:none;margin:auto}
+.view .zoom img[width]{width:attr(width px);height:attr(height px)}
+dialog.batch{padding:0 20px 20px}
+.batch input[type=file]{display:none}
+.batch .drop{margin:18px 8px 8px 0}
+dialog.assetEditor{padding:0;width:min(1030px,96vw)}
+.assetEditor .split{grid-template-columns:1.35fr 1fr;gap:0}
+.assetEditor .pad{overflow:auto;max-height:75vh}
+.assetEditor .water{min-height:55vh}
+.assetEditor canvas.water{background:none}
+.assetEditor .head button{margin:0}
+.assetEditor h3{margin-top:18px}
+.assetEditor label{font-weight:500}
+.assetEditor input[type=range]{padding:0}
+.placeholder{height:150px;display:grid;place-items:center;background:#f6f9fa}
+.fishname{color:#19343c;font-weight:600}
+.fishname small{white-space:nowrap}
+.reviewed canvas{max-height:37vh;object-fit:contain}
+@media(max-width:880px){.assetEditor .water{min-height:37vh}.assetEditor .pad{max-height:none}.placeholder{height:120px}.assetEditor .head{gap:4px;padding:12px}.assetEditor .head button{padding:4px}.assetEditor .head h2{max-width:44%}}

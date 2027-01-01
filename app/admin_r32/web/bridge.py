@@ -118,7 +118,7 @@ def install(app, active, session):
 
     @app.get("/admin/api/v1/r35/{kind}")
     def library(req: Request, kind: str, key: str = "", n: int = 0, size: int = 192):
-        require(kind in ("list","media","versions","events") and size in (192,640,1600),404)
+        require(kind in ("list","media","versions","events","reviews") and size in (192,640,1600),404)
         e = entry(req)
         result = invoke("r35-"+kind,e,dict(key=key,n=n,size=size))
         if kind == "media":

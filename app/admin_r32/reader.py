@@ -1,4 +1,5 @@
 import hashlib, io, json, os, re, time, threading
+from typing import Annotated, Literal
 from datetime import date, datetime, timezone
 from pathlib import Path
 from functools import lru_cache
@@ -223,9 +224,9 @@ max(length_cm) longest from fish_catches f where f.user_id=u.id and f.deleted_at
 def users(
     q: str = Query("", max_length=64),
     status: str = Query("", pattern="^(enabled|disabled)?$"),
-    sort: str = Query("desc", pattern="^(asc|desc)$"),
     cursor: int = cursor_q,
     limit: int = limit_q,
+    sort: Literal["asc","desc"] = "desc",
 ):
     return page(
         users_sql
@@ -257,12 +258,12 @@ image_object_name is not null as photo,bside_result_object_name is not null as b
 def catches(
     user_id: str = "",
     species_id: str = "",
-    q: str = Query("", max_length=64),
-    sort: str = Query("desc", pattern="^(asc|desc)$"),
     start: date | None = Query(None, alias="from"),
     end: date | None = Query(None, alias="to"),
     cursor: int = cursor_q,
     limit: int = limit_q,
+    sort: Literal["asc","desc"] = "desc",
+    q: Annotated[str, Query(max_length=64)] = "",
 ):
     sql = catch_sql
     if q:

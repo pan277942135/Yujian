@@ -16,15 +16,25 @@ def execute(actor, action, body, raw):
         def query(sql, **params):
             return db.execute(text(sql), params)
 
+        if action == 'r35-reviews':
+            rows = query('''select a.key,a.meta,a.rev,case when a.key=:k then v.details
+                         else jsonb_build_object('flag',v.details->'flag') end as details
+                         from r35.asset a join r35.version v on v.key=a.key and v.n=a.live
+                         where (a.meta->>'kind'='user' and a.key=:k) or
+                         (a.meta->>'kind'='catch' and (:k='' or a.key=:k)
+                         and exists(select from r35.visible_catch where 'catch/'||id=a.key))''',
+                         k=body['key'])
+            return dict(items=[dict(r) for r in rows.mappings()])
         if action == 'r35-list':
             rows = query("""select a.*,v.details from r35.asset a join r35.version v
                          on v.key=a.key and v.n=a.live
-                         where a.meta->>'kind' <> 'catch' or exists (select from r35.visible_catch
-                         where 'catch/'||id=a.key) order by a.key""")
+                         where a.meta->>'kind' in ('still','swim','badge') order by a.key""")
             return dict(items=[dict(r) for r in rows.mappings()])
         if action == 'r35-events':
             rows = query("""select key,actor,action,reason,before,after,rev,
-                         created_at::text as time from r35.event order by seq desc""")
+                         created_at::text as time from r35.event e
+                         where key not like 'catch/%' or exists(select from r35.visible_catch
+                         where 'catch/'||id=e.key) order by seq desc""")
             return dict(items=[dict(r) for r in rows.mappings()])
         key = body['key']
         if action == 'r35-versions':
@@ -40,7 +50,16 @@ def execute(actor, action, body, raw):
                 im.save(out, 'WEBP', quality=92)
                 return dict(image=base64.b64encode(out.getvalue()).decode())
         check(action in ('r35-upload','r35-publish','r35-restore','r35-config','r35-review','r35-account'),status=403)
-        request = str(uuid.UUID(body['request_id']))
+        fields = {'r35-upload':{'mime'}, 'r35-config':{'speed','tail','dependency'},
+                  'r35-account':{'disabled'}, 'r35-review':{'note','flag'}}
+        check(set(body) == {'key','kind','expected','reason','request_id'} | fields.get(action,{'target'})
+              and type(body['expected']) is int and isinstance(body['reason'],str)
+              and isinstance(body['request_id'],str), '参数不符合要求', 422)
+        try:
+            request = str(uuid.UUID(body['request_id']))
+        except ValueError:
+            check(False,'请求标识无效',422)
+        query('select pg_advisory_xact_lock(hashtext(:id))',id=request)
         reason = body['reason'].strip()
         check(0 < len(reason) <= 150, '原因须为 1–150 字', 422)
         sig = fingerprint([actor, action, body, sha(raw)])
@@ -59,6 +78,9 @@ def execute(actor, action, body, raw):
         details = content = None
         if action == 'r35-upload':
             check(kind in ('still','badge') and draft is None)
+            check(body['mime'] in ('image/jpeg','image/png','image/webp'),status=415)
+            check(not query("select 1 from r35.asset where meta->>'demo_sha256'=:sha limit 1",
+                            sha=sha(raw)).first(),'预览素材禁止上传',403)
             content = image(raw, body['mime'])
             with Image.open(io.BytesIO(content)) as im:
                 details = dict(width=im.width,height=im.height,sha=sha(content),source='lab_upload')
@@ -83,7 +105,7 @@ def execute(actor, action, body, raw):
         elif action == 'r35-review':
             if kind=='catch':
                 check(query("select id from r35.visible_catch where 'catch/'||id=:k", k=key).first(),status=404)
-            check(kind in ('user','catch') and len(body['note']) <= 500 and type(body['flag']) is bool)
+            check(kind in ('user','catch') and isinstance(body['note'],str) and len(body['note']) <= 500 and type(body['flag']) is bool)
             details = dict(note=body['note'],flag=body['flag'] if kind=='catch' else False)
             live = rev
         else:

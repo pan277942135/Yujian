@@ -200,6 +200,12 @@ class Slot:
             )
         ]
 
+    def check_readback(self):
+        last = self.q("""select b.result from r33.events e left join r33.readback b on b.id=e.id
+                         where slot=:slot and (e.payload::json->>'action') in ('publish','restore')
+                         order by seq desc limit 1""")
+        return bool(last and last[0]["result"] != "ACTIVE")
+
     def history(self):
         current = self.current()
         records = self.events()
@@ -228,6 +234,7 @@ class Slot:
                 )
             )
         return dict(
+            locked=self.check_readback(),
             expected=fingerprint(current),
             title=current["content"].get("title"),
             description=current["content"].get("description"),
@@ -447,6 +454,7 @@ class Slot:
             event = json.loads(prior[0]["payload"])
             check(event["signature"] == signature)
             return event
+        check(not self.check_readback(), "上次回读异常，已锁定槽位，需核对")
         current = self.current(True)
         check(fingerprint(current) == body["expected"])
         event = dict(
@@ -462,6 +470,10 @@ class Slot:
             )[0]["stamp"],
         )
         if action == "upload":
+            records = self.events()
+            used = {r["target"] for r in records if r["action"] == "publish"}
+            check(not any(r["action"] == "upload" and r["expected"] == body["expected"]
+                          and r["id"] not in used for r in records), "已有草稿，请重新核对")
             event["media"] = self.save(raw, body["mime"])
         else:
             records = self.events()
@@ -499,15 +511,18 @@ def execute(engine, bucket, actor, action, body, raw=b""):
                 left join r33.readback b on b.id=e.id order by seq desc"""))
             items = []
             used = set()
+            advanced = set()
             for slot, payload, result in rows:
                 r = json.loads(payload)
                 if r["action"] == "publish":
                     used.add(r["target"])
+                if r["action"] != "upload":
+                    advanced.add(slot)
                 items.append(dict(key=slot, actor=sha(r["actor"].encode())[:10],
                     action=r["action"], reason=r["reason"], time=r["time"],
                     before=(r.get("prior") or {}).get("version"),
                     after=(r.get("after") or {}).get("version"),
-                    pending=r["action"] == "upload" and r["id"] not in used,
+                    pending=slot not in advanced and r["action"] == "upload" and r["id"] not in used,
                     result=result))
             return dict(items=items)
     args = bucket, body["species_id"], body["role"]

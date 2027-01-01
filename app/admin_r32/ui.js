@@ -34,6 +34,7 @@ const show=(k,v)=>v==null?'待核':typeof v==='boolean'?(v?'是':'否'):k.endsWi
 let me,seq=0
 async function get(url){
  const r=await fetch('api/v1/'+url,{cache:'no-store'})
+ if(r.status===401){document.body.replaceChildren();location.replace('/');throw Error('登录过期')}
  if(!r.ok)throw Error(r.status===403?'无访问权限，请核对 Google 身份':'暂时无法加载，请检查服务或筛选条件')
  return r.json()
 }
@@ -115,19 +116,29 @@ function stats(entries){
  }
 }
 function zoom(src){
- const d=el(document.body,'dialog','',{className:'editor'})
+ const d=el(document.body,'dialog','',{className:'view'})
+ const bar=el(d,'div','',{className:'row'})
+ el(bar,'b','大图预览');el(bar,'span','',{className:'right'})
+ const minus=el(bar,'button','－'),out=el(bar,'b','100%'),plus=el(bar,'button','＋')
+ el(bar,'button','关闭').onclick=()=>d.close()
+ const box=el(d,'div','',{className:'zoom'})
+ const img=el(box,'img','',{src,alt:'放大预览'})
  let scale=1
- const minus=el(d,'button','－'),out=el(d,'b','100%'),plus=el(d,'button','＋')
- el(d,'button','关闭').onclick=()=>d.close()
- const img=el(el(d,'div','',{className:'zoom'}),'img','',{src,alt:'放大预览'})
  function adjust(delta){
+   if(!img.naturalWidth)return
    scale=Math.min(4,Math.max(.5,scale+delta))
+   const fit=Math.min(box.clientWidth/img.naturalWidth,box.clientHeight/img.naturalHeight)
+   img.width=Math.round(img.naturalWidth*fit*scale)
+   img.height=Math.round(img.naturalHeight*fit*scale)
+   box.scrollLeft=(box.scrollWidth-box.clientWidth)/2
+   box.scrollTop=(box.scrollHeight-box.clientHeight)/2
    out.textContent=scale*100+'%'
-   img.width=Math.round(img.parentElement.clientWidth*scale)
  }
  img.onload=()=>adjust(0)
  minus.onclick=()=>adjust(-.5);plus.onclick=()=>adjust(.5)
- d.onclose=()=>d.remove();d.showModal()
+ const observer=new ResizeObserver(()=>adjust(0))
+ observer.observe(box)
+ d.onclose=()=>{observer.disconnect();d.remove()};d.showModal()
 }
 function openSlot(row,rows){
  if(writable())return editor(row,rows)
@@ -141,20 +152,29 @@ function openSlot(row,rows){
 let disposeImages=()=>{}
 function thumbnails(box){
  disposeImages()
- const queue=new Set(),jobs=new Map()
+ const queue=new Set(),jobs=new Map(),cache=new Map()
  let stopped=false
  function pump(){
    while(!stopped&&queue.size&&jobs.size<4){
      const img=queue.values().next().value
      queue.delete(img)
+     const key=img.dataset.cache
+     if(cache.has(key)){
+       const saved=cache.get(key)
+       img.width=saved.width;img.height=saved.height
+       img.getContext('2d').drawImage(saved,0,0)
+       observer.unobserve(img);continue
+     }
      const abort=new AbortController()
      jobs.set(img,abort)
      fetch(img.dataset.src,{signal:abort.signal,cache:'no-store'}).then(async r=>{
-       if(!r.ok)throw Error(r.status===403?'无权限':'图片不可读')
+       if(r.status===401){document.body.replaceChildren();location.replace('/');throw Error('登录过期')}
+ if(!r.ok)throw Error(r.status===403?'无权限':'图片不可读')
        const bitmap=await createImageBitmap(await r.blob())
        if(!abort.signal.aborted){
          img.width=bitmap.width;img.height=bitmap.height
          img.getContext('2d').drawImage(bitmap,0,0)
+         cache.set(key,img)
          observer.unobserve(img)
        }
        bitmap.close()
@@ -168,7 +188,7 @@ function thumbnails(box){
    }
    pump()
  },{root:box})
- box.querySelectorAll('canvas').forEach(img=>observer.observe(img))
+ box.querySelectorAll('canvas[data-src]').forEach(img=>observer.observe(img))
  disposeImages=()=>{stopped=true;observer.disconnect();jobs.forEach(a=>a.abort())}
 }
 async function inspectFile(f){
@@ -194,15 +214,18 @@ async function inspectFile(f){
  return width+' × '+height
 }
 function batchEditor(rows){
- const d=el(document.body,'dialog','',{className:'editor'})
+ const d=el(document.body,'dialog','',{className:'editor batch'})
  let busy=false,stop=false,jobs=[]
- el(d,'button','关闭').onclick=()=>{if(!busy)d.close()}
+ const head=el(d,'div','',{className:'head row'})
+ el(head,'h2','批量选图')
+ el(head,'button','关闭',{className:'right link'}).onclick=()=>{if(!busy)d.close()}
  d.onclose=()=>d.remove()
  d.oncancel=e=>{if(busy){stop=true;e.preventDefault()}}
- el(d,'h2','批量选图')
  el(d,'p','先在本机核对。支持鱼种目录、00–05 文件名或 species_id__ROLE.webp，最多 120 张。只保存草稿。')
  const files=el(d,'input','',{type:'file',multiple:true,title:'平铺文件'})
  const folder=el(d,'input','',{type:'file',multiple:true,webkitdirectory:true,title:'素材根目录'})
+ el(d,'button','选择目录',{className:'drop'}).onclick=()=>folder.click()
+ el(d,'button','多选图片',{className:'drop'}).onclick=()=>files.click()
  const reason=el(d,'input','',{placeholder:'批量操作原因',maxLength:150})
  const save=el(d,'button','保存选中草稿',{className:'main'}),retry=el(d,'button','仅重试失败项')
  el(d,'button','取消余项').onclick=()=>stop=true
@@ -312,6 +335,9 @@ function matrix(data,q){
      if(!match.length)continue
      hits+=match.length;n++
      const tr=el(t,'tr'),a=link(el(tr,'td'),name,'assets?species='+encodeURIComponent(id))
+     a.className='fishname'
+     const still=data.stills?.get(id)
+     if(still)a.prepend(el(a,'img','',{src:media35(still.key,still.live),alt:'',loading:'lazy'}))
      el(a,'small','　'+list.filter(r=>r.ref).length+' / 6 ›')
      for(const role of roles){
        const r=map.get(role),td=el(tr,'td')
@@ -319,7 +345,11 @@ function matrix(data,q){
        const b=el(td,'button','',{className:match.includes(r)?'thumb':'thumb dim',title:name+' · '+role+' · '+r.state})
        b.setAttribute('aria-label',b.title)
        if(!r.ref||r.state==='当前缺失')b.classList.add('empty')
-       if(r.ref&&me.media&&r.state!=='当前缺失')el(b,'canvas').dataset.src='api/v1/media/asset/'+encodeURIComponent(r.ref)+'?size=192'
+       if(r.ref&&me.media&&r.state!=='当前缺失'){
+         const canvas=el(b,'canvas')
+         canvas.dataset.cache=JSON.stringify([id,role,r.ref,r.generation,192])
+         canvas.dataset.src='api/v1/media/asset/'+encodeURIComponent(r.ref)+'?size=192'
+       }
        else b.textContent=r.ref&&!me.media?'无媒体权限':r.state
        if(r.draft||r.state==='旧链接冲突')el(b,'span',r.draft?'草稿':'旧链异常')
        b.onclick=()=>openSlot(r,list)
@@ -362,7 +392,8 @@ function editor(row,rows=[row]){
  async function refresh(message=''){
    const data=await get(url)
    area.replaceChildren()
-   status.textContent=message
+   status.textContent=data.locked?'上次回读异常，槽位已锁定，请核对记录':message
+   area.inert=!!data.locked
    const info=el(area,'div','',{className:'row'})
    el(info,'span','鱼鉴图片',{className:'pill mint'})
    el(info,'span','当前版本 '+(data.current||'未绑定'),{className:'pill gray'})
@@ -419,7 +450,11 @@ function editor(row,rows=[row]){
      if(!(content instanceof FormData)){headers['Content-Type']='application/json';content=JSON.stringify(content)}
      const r=await fetch(path,{method:'POST',headers,body:content})
      const result=await r.json().catch(()=>({}))
-     if(!r.ok)throw Error(result.detail||'请求未确认，请重新加载版本并检查登录')
+     if(!r.ok){
+       if(r.status===401){document.body.replaceChildren();location.replace('/')}
+       const text={403:'权限不足或二验失效',409:'版本冲突，请重新加载比较',413:'图片超过限制',415:'格式不支持',422:'请检查图片和原因'}
+       throw Object.assign(Error(result.detail||text[r.status]||'请求未确认，请重新检查历史'),{status:r.status})
+     }
      return result
    }
    async function act(action,target=''){
@@ -443,7 +478,18 @@ function editor(row,rows=[row]){
          payload={body,credential:await stepUp(publicKey)}
        }
        status.textContent='处理中，请稍候…'
-       const result=await send('/admin/write/v1/'+action,payload,key)
+       let result
+       try{result=await send('/admin/write/v1/'+action,payload,key)}
+       catch(e){
+         if(!e.status||e.status>=500){
+           area.inert=true
+           status.textContent='网络中断或结果未知，正在重新查询，请勿重复提交'
+           await refresh('已重新加载，请核对历史和当前版本，不要重复提交')
+           render()
+           return
+         }
+         throw e
+       }
        const message=result.state==='DRAFT'?'已保存草稿，尚未发布':result.state==='ACTIVE'?'已生效，版本与图片回读通过。手机显示待核验。':'已提交，回读异常。请停止操作并核对版本。'
        await refresh(message)
        if(result.state==='FAILED_AFTER_COMMIT')area.inert=true
@@ -467,6 +513,7 @@ function editor(row,rows=[row]){
          const {image}=await get(url+'/'+record.id)
          await draw(new Blob([Uint8Array.from(atob(image),c=>c.charCodeAt(0))],{type:'image/webp'}),canvas)
          button.disabled=false
+         a.classList.add('reviewed')
        }catch(e){alertError(e)}
      }
      button.onclick=()=>act(record.action,record.id)
@@ -564,6 +611,10 @@ const media35=(key,n,size=192)=>'api/v1/r35/media?'+new URLSearchParams({key,n,s
 async function loadInventory(){
  const [data,journal]=await Promise.all([get('slots'),writable()?get('r35/journal').catch(()=>null):null])
  data.events=journal?.items
+ if(writable()&&data.items.length>6&&(!location.hash||location.hash.startsWith('#species'))&&!location.hash.includes('/')){
+   const assets=await get('r35/list').catch(()=>null)
+   data.stills=new Map(assets?.items.filter(i=>i.meta.kind==='still').map(i=>[i.meta.species,i]))
+ }
  const pending=new Set(data.events?.filter(e=>e.pending).map(e=>e.key))
  for(const row of data.items)row.draft=pending.has(row.id+'/'+row.role)
  return data
@@ -603,18 +654,22 @@ async function save35(item,csrf,action,reason,fields={},file){
 function assetEditor(item,list,library){
  const {meta,key,details}=item
  const d=el(document.body,'dialog','',{className:'editor'})
+ d.classList.add('assetEditor')
+ const head=el(d,'div','',{className:'head row'})
+ el(head,'h2',meta.name+' · '+categories[meta.kind]);el(head,'span','',{className:'right'})
  const status=el(d,'p')
  let dirty=false,busy=false,frame
  const leave=()=>!busy&&(!dirty||confirm('放弃未保存的修改？'))
  d.oncancel=e=>{if(!leave())e.preventDefault()}
  d.onclose=()=>{cancelAnimationFrame(frame);d.remove()}
- el(d,'button','关闭').onclick=()=>{if(leave())d.close()}
- for(const [label,i] of [['上一张',-1],['下一张',1]])el(d,'button',label).onclick=()=>{
+ const close=el(head,'button','关闭',{className:'link'});close.onclick=()=>{if(leave())d.close()}
+ for(const [label,i] of [['上一张',-1],['下一张',1]])el(head,'button',label,{className:'link'}).onclick=()=>{
    if(leave()){d.close();assetEditor(list[(list.indexOf(item)+i+list.length)%list.length],list,library)}
  }
- el(d,'h2',meta.name+' · '+categories[meta.kind])
- el(d,'small',key+' · v'+item.live+' · '+(meta.species||'通用')+' · '+(details.source||'动态配置'))
- const split=el(d,'div','',{className:'split'}),left=el(split,'div','',{className:'stage light'}),right=el(split,'div')
+ head.append(close)
+ const split=el(d,'div','',{className:'split'}),left=el(split,'div','',{className:'stage light'}),right=el(split,'div','',{className:'pad'})
+ el(right,'span',categories[meta.kind],{className:'pill mint'})
+ el(right,'small',key+' · v'+item.live+' · '+(meta.species||'通用')+' · '+(details.source||'动态配置'))
  const reason=el(right,'input','',{placeholder:'操作原因',maxLength:150})
  d.oninput=()=>dirty=true
  d.showModal()
@@ -627,6 +682,8 @@ function assetEditor(item,list,library){
    }catch(e){status.textContent=e.message}finally{busy=false}
  }
  if(meta.kind==='swim'){
+   left.className='stage water'
+   el(right,'h3','游动预览')
    const dep=library.items.find(x=>x.key===meta.depends_on)
    let speed=details.speed,tail=details.tail,paused=false,t=0,last=performance.now()
    const canvas=el(left,'canvas','',{className:'water',width:720,height:530}),ctx=canvas.getContext('2d')
@@ -637,10 +694,14 @@ function assetEditor(item,list,library){
      if(!paused)t+=Math.min(60,now-last)*speed/1000
      last=now
      ctx.clearRect(0,0,720,530)
-     const w=390,h=w*fish.height/Math.max(fish.width,1)
+     ctx.fillStyle='#b4f6ea66'
+     for(let k=1;k<=30;k++){
+       ctx.beginPath();ctx.arc((k*193)%720,530-((k*131+t*10)%530),k%3+.5,0,2*Math.PI);ctx.fill()
+     }
+     const w=170,h=w*fish.height/Math.max(fish.width,1)
      if(fish.naturalWidth)for(let i=0;i<w;i+=2){
-       const x=165+145*Math.sin(t*.7)+i,y=265-h/2+26*Math.sin(t)+tail*14*(i/w)**3*Math.sin(7*t-i/70)
-       ctx.drawImage(fish,i/w*fish.width,0,2/w*fish.width,fish.height,x,y,2.3,h)
+       const x=275+210*Math.sin(t*.7)+i,y=265-h/2+26*Math.sin(t)+tail*14*(i/w)**3*Math.sin(7*t-i/70)
+       ctx.drawImage(fish,i/w*fish.width,0,2/w*fish.width,fish.height,x,y,2.4,h)
      }
      frame=requestAnimationFrame(animate)
    }
@@ -667,9 +728,11 @@ function assetEditor(item,list,library){
      input.onchange=async()=>{
        preview.hidden=true
        try{
+         await inspectFile(input.files[0])
          const bitmap=await createImageBitmap(input.files[0])
-         preview.width=320;preview.height=320*bitmap.height/bitmap.width
-         preview.getContext('2d').drawImage(bitmap,0,0,320,preview.height);bitmap.close()
+         const scale=Math.min(320/bitmap.width,400/bitmap.height)
+         preview.width=Math.max(1,bitmap.width*scale);preview.height=Math.max(1,bitmap.height*scale)
+         preview.getContext('2d').drawImage(bitmap,0,0,preview.width,preview.height);bitmap.close()
          preview.hidden=false
        }catch{status.textContent='图片无法读取'}
      }
@@ -694,7 +757,8 @@ function assetPage(data,library,q){
  const all=(library?.items||[]).filter(x=>Object.hasOwn(categories,x.meta.kind))
  for(const row of data.items)all.push({key:row.id+'/'+row.role,meta:{kind:'guide',name:row.name_cn+' · '+titles[roles.indexOf(row.role)],species:row.id},draft:row.draft,row})
  let category=q.get('kind')||(library?'still':'guide')
- const controls=el(root,'div','',{className:'panel row bar'})
+ const panel=el(root,'div','',{className:'panel'})
+ const controls=el(panel,'div','',{className:'row bar'})
  const search=el(controls,'input','',{placeholder:'名称 / ID',value:q.get('q')||''})
  const series=el(controls,'select','',{title:'系列'})
  for(const value of ['','A','B','T','C','D','E'])el(series,'option',value||'全部系列',{value})
@@ -703,19 +767,32 @@ function assetPage(data,library,q){
  for(const [value,name] of new Map(data.items.map(r=>[r.id,r.name_cn])))el(fish,'option',name,{value})
  fish.value=q.get('species')||''
  const draft=el(el(controls,'label','仅草稿 '),'input','',{type:'checkbox'})
- const grid=el(root,'div','',{className:'gallery'})
+ const summary=el(panel,'small','',{className:'bar'})
+ const grid=el(panel,'div','',{className:'gallery'})
+ series.value=q.get('series')||''
+ draft.checked=q.has('draft')
  function draw(){
    root.querySelector('.stats')?.remove()
    grid.replaceChildren()
    const rows=all.filter(({key,meta:m,draft:d})=>(!series.value||m.series===series.value)&&(!fish.value||m.species===fish.value)&&(!draft.checked||d)&&[m.name,key,aliases[m.species]||''].join(' ').toLowerCase().includes(search.value.toLowerCase()))
    stats(Object.entries(categories).map(([k,v])=>[v,!library&&k!=='guide'?'待授权':rows.filter(x=>x.meta.kind===k).length,()=>{category=k;draw()}]))
    root.prepend(root.lastChild)
+   const selected=Object.keys(categories).indexOf(category)
+   root.querySelectorAll('.stat')[selected]?.classList.add('sel')
+   const params=new URLSearchParams({kind:category,species:fish.value,series:series.value,q:search.value})
+   if(draft.checked)params.set('draft','1')
+   history.replaceState(history.state,'','#assets?'+params)
    const list=rows.filter(x=>x.meta.kind===category)
+   summary.textContent='共 '+list.length+' 项　·　'+categories[category]+'　/　草稿 '+list.filter(i=>i.draft).length
+   series.hidden=category!=='badge'&&!series.value
+   grid.classList.toggle('wide',category==='guide')
    for(const item of list){
      const {row,meta:m}=item
      const a=el(grid,'button','',{className:'tile'})
      const src=row?(row.ref&&row.state!=='当前缺失'&&me.media?'api/v1/media/asset/'+row.ref+'?size=192':''):media35(m.depends_on||item.key,m.depends_on?item.details.dependency:item.live)
      if(src)el(a,'img','',{src,loading:'lazy',alt:m.name})
+     else el(a,'span',row?.state||'待核验',{className:'placeholder'})
+     if(item.draft)el(a,'span','草稿',{className:'pill blue'})
      const label=el(a,'div',m.name)
      el(label,'b',item.draft?'有草稿':row?row.state:(m.series||'')+' · v'+item.live)
      a.onclick=()=>row?openSlot(row,data.items.filter(r=>r.id===row.id)):assetEditor(item,list,library)
@@ -741,9 +818,11 @@ function eventPage(data,extra,library){
      btn.onclick=()=>{
        if(row)openSlot(row,data.items.filter(r=>r.id===row.id))
        else if(item&&categories[item.meta.kind])assetEditor(item,[item],library)
-       else if(item)location.hash=item.meta.kind+'s/'+item.key.split('/')[1]
+       else if(e.key.startsWith('user/'))location.hash='users/'+e.key.slice(5)
+       else if(e.key.startsWith('catch/'))location.hash='catches/'+e.key.slice(6)
      }
-     for(const val of [e.action,e.time,e.actor,(e.before??'—')+' → '+(e.after??'—'),e.reason,e.result||(e.pending?'待发布':'待核验')])el(tr,'td',val)
+     const action={upload:'草稿',publish:'发布',restore:'回退','r35-upload':'资产草稿','r35-publish':'资产发布','r35-restore':'资产回退','r35-review':'内部复核','r35-account':'账号变更','r35-config':'动态参数'}[e.action]
+     for(const val of [action||e.action,e.time,e.actor,(e.before??'—')+' → '+(e.after??'—'),e.reason,e.result||(e.pending?'待发布':'待核验')])el(tr,'td',val)
    }
    if(!t.rows[1])el(box,'p',data.events?'暂无记录':'无审计读取权限')
  }
@@ -917,7 +996,7 @@ async function render(){
  const business=['users','catches'].includes(type)
  const params=new URLSearchParams(q)
  params.delete('flag')
- const [identity,data,lib35]=await Promise.all([get('me'),matrixMode?loadInventory():['assets','events'].includes(type)?Promise.resolve(null):get(path+'?'+params),business&&writable()?get('r35/list').catch(()=>null):null])
+ const [identity,data,lib35]=await Promise.all([get('me'),matrixMode?loadInventory():['assets','events'].includes(type)?Promise.resolve(null):get(path+'?'+params),business&&writable()&&(id||type==='catches')?get('r35/reviews?key='+encodeURIComponent(id?(type==='users'?'user/':'catch/')+id:'')).catch(()=>null):null])
  if(seq!==current)return
  me=identity;$('#account').textContent=me.account;$('#rev').textContent=me.revision
  $('#clock').textContent='北京时间 · '+date(Date.now());root.replaceChildren()
