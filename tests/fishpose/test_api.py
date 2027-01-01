@@ -125,6 +125,13 @@ def test_guards(client, monkeypatch):
 
 def test_revision_and_concurrency(client):
     c = client
+    # Two overlapping instance records share a single synthetic frame.
+    with store.database(True) as db:
+        db.execute(
+            "update fp_instance set source=(select source from fp_instance where id='demo-001'),multi=1 where id in ('demo-001','demo-002')"
+        )
+    other = item(c, 2)
+    old = c.get(other["mask"]).content
     r = item(c)
     key = uuid.uuid4().hex
     x = submit(c, r, key=key)
@@ -152,6 +159,7 @@ def test_revision_and_concurrency(client):
         and changed["mask_version"] == 2
         and changed["prediction"] is None
     )
+    assert item(c, 2) == other and c.get(other["mask"]).content == old
     submit(c, x, code=409)
     assert c.get(r["mask"] + "&version=1").content != c.get(r["mask"]).content
 
@@ -193,6 +201,9 @@ def test_bulk(client):
         "skipped",
     ]
     assert item(c)["status"] == "direction_reviewed" and not item(c)["complete"]
+    retry = post(c, "/bulk", dict(items=[entry(2)]))
+    assert retry["results"][0]["status"] == "success"
+    assert item(c)["revision"] == 1 and item(c, 2)["revision"] == 1
     path = "/bulk/" + ans["id"] + "/undo"
     assert post(c, path, {})["results"][0]["status"] == "success"
     assert item(c)["status"] == "pending" and item(c)["revision"] == 2
@@ -209,6 +220,13 @@ def test_freeze_revoke(client):
     f = dict(args, digest=view["digest"], confirm=True)
     submit(c, item(c, 2))
     post(c, "/datasets/freeze", f, code=409)
+    f["digest"] = post(c, "/datasets/preflight", args)["digest"]
+    with store.database(True) as db:
+        db.execute("update fp_source set group_key='same'")
+    assert "重复组" in post(c, "/datasets/preflight", args)["issues"]
+    post(c, "/datasets/freeze", f, code=409)
+    with store.database(True) as db:
+        db.execute("update fp_source set group_key=id")
     f["digest"] = post(c, "/datasets/preflight", args)["digest"]
     did = post(c, "/datasets/freeze", f)["id"]
     for fmt in ("csv", "jsonl", "coco"):
@@ -239,6 +257,10 @@ def test_blind_fixture(client, monkeypatch):
     post(c, "/batches/" + bid + "/assign", dict(reviewers=["a", "a"]), code=422)
     post(c, "/batches/" + bid + "/assign", dict(reviewers=["a", "b"]))
     assert c.get(r["media"]).status_code == 404
+    check = post(
+        c, "/datasets/preflight", dict(name="blind", kind="complete", batch_id=bid)
+    )
+    assert "双标未完成裁决" in check["issues"]
     # Test-only distinct server principals, no real review credentials.
     for actor in ["a", "b"]:
         monkeypatch.setenv("FISHPOSE_ACTOR", actor)
@@ -264,3 +286,49 @@ def test_jobs(client):
     post(c, "/jobs", dict(type="train", batch_id="demo"), code=422)
     j = post(c, "/jobs", dict(type="prepare", batch_id="demo"))
     assert c.get(A + "/jobs/" + j["id"]).json()["done"] == 6
+
+
+def test_worker_resume_cancel_retry(client):
+    from app.fishpose import tasks
+
+    actor = "local"
+    args = dict(type="prepare", batch_id="demo")
+    with store.database(True) as db:
+        jid = tasks.enqueue(db, actor, args)["id"]
+        tasks.control(db, actor, jid, "pause")
+    tasks.run(actor, jid)
+    with store.database(True) as db:
+        assert tasks.job(db, actor, jid)["done"] == 0
+        tasks.control(db, actor, jid, "resume")
+        db.execute("update fp_instance set version=version+1 where id='demo-001'")
+    tasks.run(actor, jid)
+    with store.database(True) as db:
+        view = tasks.jobview(tasks.job(db, actor, jid))
+        assert (view["done"], view["failed"]) == (5, 1)
+        tasks.control(db, actor, jid, "retry")
+        assert len(json.loads(tasks.job(db, actor, jid)["todo"])) == 1
+        tasks.control(db, actor, jid, "cancel")
+    tasks.run(actor, jid)
+    with store.database() as db:
+        assert tasks.job(db, actor, jid)["state"] == "cancelled"
+
+
+def test_partial_slots(client):
+    r = item(client)
+    data = payload(r)
+    data["points"][0].update(v=1)
+    data["points"][1].update(v=0, reason="occluded")
+    path = "/assignments/" + r["assignment_id"] + "/revisions"
+    post(client, path, data)
+    x = item(client)
+    assert x["status"] == "partial" and not x["complete"]
+    assert len(x["points"]) == 9 and x["points"][1]["v"] == 0
+    assert x["points"][1]["x"] == 0 and None in x["points"]
+    assert (
+        post(
+            client,
+            "/datasets/preflight",
+            dict(name="full", kind="complete", batch_id="demo"),
+        )["count"]
+        == 0
+    )

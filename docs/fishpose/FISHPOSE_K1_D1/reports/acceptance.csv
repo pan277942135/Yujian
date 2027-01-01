@@ -1,0 +1,30 @@
+ID,场景与操作,预期,自测,修复或原因,回归,证据
+A01,读冻结清单与实时库对齐,分母历史版本差额归因可重算且零写入,BLOCKED,历史清单已对账，缺实时登记投影,BLOCKED,D01.md
+A02,鳜鱼520与407追溯,113条与71种内容覆盖关系和变化单列,PASS,113条涉及71种已保留内容，按历史审计重建,PASS,D01.md
+A03,连拍近重复传递闭包与跨split,冲突整组隔离且留出零泄漏,BLOCKED,合成闭包通过，缺真实连拍与近重复复核,BLOCKED,D01.md
+A04,缺权限缺来源撤回历史曝光,不给训练资格且有原因,PASS,合成缺权撤回拒绝准入,PASS,D01.md
+A05,20和60分层及400缺口,累计去重不挪用测试不复制填充,BLOCKED,已列容量和缺口，真实场景待核,BLOCKED,D01.md
+L01,旧版登录和顶栏往返,单入口单高亮不改变原路由及Platform,PASS,旧总览单入口往返，未改Platform,PASS,ROUNDS.md + tests/fishpose
+L02,模块开关关或只读或未配置,旧页健康且模块无越权与建表副作用,PASS,合成开关与只读拒写,PASS,ROUNDS.md + tests/fishpose
+L03,旧审核池分类检测补全训练回归,旧测试无新增失败且训练零调用,PASS,原34项测试通过，旧页可用,PASS,ROUNDS.md + tests/fishpose
+L04,身份缺失伪造跨用户与跨站请求,图片标注导出均无法越权,BLOCKED,合成身份和跨站防护通过，缺真实多身份,BLOCKED,ROUNDS.md + tests/fishpose
+L05,迁移关停回滚恢复,专库可恢复且旧库摘要无变化,PASS,迁移归档恢复及旧库摘要核对,PASS,ROUNDS.md + tests/fishpose
+P01,同蒙版四版与原核比对,方向理由分支吻合角差不超0.1度,PASS,6组同输入四版比对,PASS,ENGINE.md + tests/fishpose
+P02,真实授权原图按已核框分离预标,可回放输入来源版本且复核保存可读回,BLOCKED,私有权重已校验，缺运行时与真图准入,BLOCKED,ENGINE.md + tests/fishpose
+P03,EXIF八种与横竖图缩放拖动导出回读,反投影不超1工作像素,NOT_RUN,EXIF八向及投影已测，缺全交互回读,NOT_RUN,ENGINE.md + tests/fishpose
+P04,斜置鳜鱼真眼尾斑,证据可查且不会冒充真值,BLOCKED,无授权真实旧例,BLOCKED,ENGINE.md + tests/fishpose
+P05,夹具截尾触边残缺,无虚构点TURN也不可批审,BLOCKED,合成拒判限制，缺真实旧例,BLOCKED,ENGINE.md + tests/fishpose
+P06,多鱼交叠和蒙版修正,独立实例无串标且旧版保留,PASS,同帧双实例的标注与蒙版修订隔离，真实分离另见P02,PASS,tests/fishpose/test_api.py
+P07,缺模型分离失败与手工辅助,有降级与明确原因且单独统计,PASS,缺模型拒绝推断，合成手工模式,PASS,ENGINE.md + tests/fishpose
+P08,暂停续跑过期回包重复作业,不覆盖新目标和人工结果,PASS,合成暂停恢复取消与版本过期失败重试，未测真实异步推理,PASS,tests/fishpose/test_api.py
+R01,当前页安全项批量确认与撤销,仅三点有效且跳过项可见,PASS,加同页签名，合成部分失败与撤销复测,PASS,ROUNDS.md + test_api.py + browser.py
+R02,快捷键拖动放大撤销与下一张,键鼠触屏均可用且无误提交,NOT_RUN,已测键盘和窄屏，触屏拖动组合未跑全,NOT_RUN,ROUNDS.md + test_api.py + browser.py
+R03,1至9点可见性与缺失,空值和缺失分列且部分不进完整集,PASS,九槽保留，遮挡与空值分列且不进完整集,PASS,tests/fishpose/test_api.py
+R04,断网刷新登录过期与续审,服务端版本优先且无串账号,NOT_RUN,已测刷新续草稿，断网过期组合未完成,NOT_RUN,ROUNDS.md + test_api.py + browser.py
+R05,双人盲标遮蔽与裁决,独立身份且提交前不能偷看他人或预测,BLOCKED,测试身份隔离与裁决通过，真人未签,BLOCKED,ROUNDS.md + test_api.py + browser.py
+R06,并发保存重试部分失败,幂等返回旧版本409仅失败可重试,PASS,幂等与旧版本冲突后单项重试，未重复成功项,PASS,tests/fishpose/test_api.py
+R07,机器建议与人工真值分离,重跑不改人工点未核实不导出,PASS,合成人工修订与预测分开,PASS,ROUNDS.md + test_api.py + browser.py
+R08,冻结预检被撤权重复组未决与旧版本,拒绝后无残留且历史不可改,PASS,预检过期、重复组、未裁决和撤权拦截,PASS,tests/fishpose/test_api.py
+R09,合成冻结及JSONL和COCO导出,九槽顺序27数目与v值坐标可回读,PASS,合成三种格式导出及撤权拦截,PASS,ROUNDS.md + test_api.py + browser.py
+R10,窄屏宽屏及100次切图,无错图溢出给P95与内存证据,PASS,两轮100次与四宽度通过,PASS,ROUNDS.md + test_api.py + browser.py
+Z01,前后数据比较与分支CI,旧源写入0训练0仅任务分支有变更,PASS,隔离旧库摘要一致，CI见回执,PASS,ROUNDS.md
