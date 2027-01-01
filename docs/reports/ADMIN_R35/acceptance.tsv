@@ -1,0 +1,37 @@
+编号	模块	场景	通过条件	环境	状态	提交	命令	证据	余项
+R35-01	隔离	检查分支和基线	main与线上未动，构建不含冻结包和业务数据	Git + Docker	PASS	c1737b3	git diff --exit-code 818e239 HEAD -- docs/backend/gcp-r35 && bash scripts/gcp_r35/build.sh	白名单镜像逐文件摘要一致，冻结目录差异为空	限隔离范围
+R35-02	视觉	同字体DPR1对照三尺寸各15场景	同结构同层级，关键边界偏差≤4 CSS px，记录动态遮罩和差异图	离线+合成 Chromium	FAIL	c1737b3	"python3 scripts/gcp_r35/compare.py ""$REFERENCE"" ""$ACTUAL"" && python3 scripts/gcp_r35/bounds.py ""$REFERENCE"" ""$ACTUAL"""	三尺寸各15场景，见bounds.tsv及visual.tsv	手机批量、资产首格与档案仍超4px，动态区域未遮罩
+R35-03	导航	旧五入口及详情深链、前进后退	旧链接有效，筛选滚动焦点恢复	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/preview.sh	详情直达与Esc返回已测	旧五入口逐项前进后退、焦点和滚动组合
+R35-04	登录	已绑定登录、撤销、过期、多标签退出	失效即清空私图，匿名与伪造身份拒绝	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --navigation-only && bash scripts/gcp_r35/regress.sh	preview.sh --navigation-only 双标签清屏并返回401，regress.sh登录撤权过期及伪造拒绝	限隔离范围
+R35-05	只读	WRITES关闭及IAM入口	只读功能可用，写入口和直接提交均拒绝	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/regress.sh	IAM只读及独立Web登录已回归	关闭写入时逐入口直提及交互组合
+R35-06	工作台	逐个点击四卡和待办	采样一致，列表数量与口径相符	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/preview.sh	工作台加载与数据卡呈现	逐卡核数与跨服务同一采样
+R35-07	矩阵	合成重放120槽及增删鱼种	六列顺序固定，13/68/17/19/3互斥，动态重算	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	probes.py断言五类分布和120→126→120	限隔离范围
+R35-08	矩阵	搜索中文别名拼音ID并组合槽位及状态	无关格弱化，清空及空态正常	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	鳙鱼、胖头鱼、拼音与ID各6格，ECO一格，空态零格，复位120，缺原图17行	限隔离范围
+R35-09	矩阵	网络慢、快速滚动和切鱼	可见优先，无错位，原图按需，不触发逐格历史	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --media-only	--media-only 弱网滚动19次小图、最大并发4、取消8，无历史或原图	限隔离范围
+R35-10	矩阵	模拟无权限、对象缺失、解码失败、绑定歧义	分项提示，不显示本地假生效图	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --media-only	--media-only 403、404和损坏图片占位，另测库存3项绑定歧义	限隔离范围
+R35-11	编辑	缩放、上下张、关联资产、返回	保持比例、焦点和位置，未存提醒	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --navigation-only	preview.sh --navigation-only 50%–400%、六槽循环、未存提示、关联返回原格	限隔离范围
+R35-12	编辑	错误类型、伪后缀、动画、超限、方向、透明图	前后端独立校验，预览与成品一致	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/preview.sh	MIME不符、无效字节、动画、超限后端拒绝，透明上传成功	EXIF方向与前端逐项对照
+R35-13	批量	目录、平铺、同键重复、错名、已有草稿、121文件	拒绝不明确项，预检无上传	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh && bash scripts/gcp_r35/faults.sh	目录03_ecology和平铺、重复两项、错名和121项，预检指针不动，faults.sh拒绝重复草稿	限隔离范围
+R35-14	批量	中途取消与失败重试	只存有效草稿，无覆盖和自动发布	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --batch-only	preview.sh --batch-only 注入422并取消余项，重试仅存1草稿，指针不动，重复再选被拒	限隔离范围
+R35-15	草稿	原因空及151字符、保存、刷新	服务端拒绝非法原因，保存后线上指针未动	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	空白和151字符均400，刷新草稿及指针复核	限隔离范围
+R35-16	发布	虚拟验证器完成核对与二验	生效摘要与文案一致，其他槽不变	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh && bash scripts/gcp_r35/faults.sh	虚拟通行密钥发布，faults.sh核对文案，恢复后全表指针一致	限隔离范围
+R35-17	发布	取消、过期、篡改意图、撤权、重复请求	无越权写入，幂等结果一致	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/faults.sh	幂等重放单次提交，篡改重试409	在二验期间取消、过期和撤权组合
+R35-18	发布	两窗口同时操作	旧expected冲突，重载后再比较	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/faults.sh	两路并发仅一笔ACTIVE，另一笔409	双浏览器窗口重载再比较
+R35-19	发布	事务前失败、提交后断线、回读异常	不假成功，不盲重试，可对账	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/faults.sh	提交前回滚，丢响应重放，回读失败锁定且拒绝后续上传	限隔离范围
+R35-20	回退	旧卡和版本化前版两条路径	刷新后指针正确、审计完整	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/regress.sh	R33 SQL旧卡与版本化前版、历史、重放及浏览器刷新	限隔离范围
+R35-21	回退	无前版、不可读前版、文案不一致	明确阻止，首发不记回退	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/faults.sh	缺对象不提交，文案变更409	首发无前版及提示复核
+R35-22	资产	四类检索、系列筛选和关联跳转	合成20/20/120/90，通用徽章不误绑	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --media-only && bash scripts/gcp_r35/preview.sh	四类库存、六系列合计90、关联鱼鉴，--media-only 四类搜索及A01通用与A02专属区分	限隔离范围
+R35-23	资产	双入口改同图、恢复	目标唯一，缓存和引用同步更新	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	鲫鱼HERO批量存草稿、矩阵发布、资产回退，120格引用和代次复原	限隔离范围
+R35-24	资产	替换透明鱼体与徽章、跨类误用	透明保留，跨类拒绝，规则不变	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	两类透明PNG上传发布回退，跨类422，未改解锁逻辑	限隔离范围
+R35-25	动态	边界值、暂停、保存、重开、替换依赖	参数持久，越界拒绝，关闭停止动画	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/preview.sh	暂停、1.7重开、越界及依赖版本冲突	端点保存与关闭后动画释放计数
+R35-26	记录	原因搜索、待发布、回退追溯	可回到对应版本，刷新不丢失	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/preview.sh	按回退原因筛至一条，再限待发布为零	从记录下钻到对应历史版本
+R35-27	用户	跨页聚合、零鱼获、状态筛选	脱敏且不漏算，不计已删除	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --navigation-only	preview.sh --navigation-only 24个脱敏用户跨页合计29条，含零记录，删除排除，状态及排序通过	限隔离范围
+R35-28	用户	备注并发、停用恢复及旧会话	隔离验证持久性和撤权，缺能力拒绝	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	并发备注一笔409，合成账号停用后旧会话无效，恢复需新登录	限隔离范围
+R35-29	鱼获	日期边界、缺图、B面、单位及未授权地点	上海时区正确，缺失显示未知	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh --navigation-only	preview.sh --navigation-only 上海首尾日期范围、缺图、B面PENDING、单位与位置权限	限隔离范围
+R35-30	鱼获	标记、取消、备注、用户和鱼鉴往返	重开一致，无串号，无用户文案变更	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/preview.sh	用户进入关联鱼获，标记和解除均刷新复核	往返鱼鉴、跨用户及用户文案比对
+R35-31	导出	两列表筛选、换行、引号、公式前缀	仅获准页，安全转义	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/preview.sh	两表当前页20与4条，公式前缀、换行、双引号和七列断言	限隔离范围
+R35-32	安全	跨账号媒体、越权、跨站提交、恶意文本	拒绝越权，无注入和敏感日志	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/regress.sh	登录身份及权限负例、导出恶意文本	跨账号媒体与跨站提交全组合、日志审查
+R35-33	构建	在干净环境检查镜像内文件与路由	旧镜像不遮蔽新实现，旧版测试通过	合成隔离	PASS	c1737b3	bash scripts/gcp_r35/regress.sh	构建摘要、登录路由和原版测试通过	限隔离范围
+R35-34	回滚	重复迁移、停用新开关和还原旧界面	数据保留，原登录与R33恢复流程正常	合成隔离	NOT_RUN	c1737b3	bash scripts/gcp_r35/legacy.sh && bash scripts/gcp_r35/preview.sh	重复迁移、停用恢复及旧镜像登录发布回退通过	同库保留已写数据后切换旧界面
+R35-35	移动联调	隔离发布及回退后查列表详情和网关字节	逐版本校验，不放宽冲突保护	PG15+SQLite模拟桶	PASS	c1737b3	bash scripts/gcp_r35/mobile.sh	两次发布及回退，列表、完整详情、网关字节逐版本校验	限隔离范围
+R35-36	正式联调	获批后本人二验、同包冷热启动及回退	按实际分项记录，未执行保持阻塞	正式/同APK	BLOCKED	c1737b3	见 OPERATIONS.md	未执行	需集中授权、持有人本人二验及同APK设备

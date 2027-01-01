@@ -1,0 +1,53 @@
+scene	selector	dx	dy	dw	dh
+1024-catch	.panel	MISSING
+1024-catch	h1	0	0	-35	0
+1024-catches	.panel	0	-1	0	48
+1024-catches	h1	0	0	-52	0
+1024-compare	.matrix	0	0	0	-1786
+1024-compare	.panel	0	0	0	-75
+1024-compare	.stage	21	89	-100	-300
+1024-events	.panel	0	-1	0	77
+1024-profile	.panel	MISSING
+1024-profile	dialog[open]	0	-5	0	10
+1024-profile	h1	0	0	-64	0
+1024-users	h1	0	0	-64	0
+1440-catch	.panel	MISSING
+1440-catch	h1	0	0	-35	0
+1440-catches	.panel	0	-1	0	-77
+1440-catches	h1	0	0	-52	0
+1440-compare	.matrix	0	0	0	-2177
+1440-compare	.panel	0	0	0	-237
+1440-compare	.stage	21	106	-104	-333
+1440-events	.panel	0	-1	0	239
+1440-profile	.panel	MISSING
+1440-profile	dialog[open]	0	-5	0	10
+1440-profile	h1	0	0	-64	0
+1440-users	.panel	0	-1	0	-8
+1440-users	h1	0	0	-64	0
+390-badges	.panel	0	0	0	9
+390-badges	.tile	0	9	0	0
+390-batch	.panel	0	-2	0	7
+390-batch	dialog[open]	0	-5	0	12
+390-catch	.panel	MISSING
+390-catch	h1	0	0	-35	0
+390-catches	.panel	0	46	0	-36
+390-catches	h1	0	0	-52	0
+390-compare	.matrix	0	-1	0	-1786
+390-compare	.panel	0	-2	0	-189
+390-compare	.stage	12	415	-210	-101
+390-editor	.panel	0	-2	0	7
+390-events	.panel	0	-1	0	109
+390-guide	.panel	0	0	0	-147
+390-guide	.tile	0	-33	0	-7
+390-matrix	.panel	0	-2	0	7
+390-overview	.panel	0	0	0	-9
+390-profile	.panel	MISSING
+390-profile	dialog[open]	0	-43	0	86
+390-profile	h1	0	0	-64	0
+390-still	.panel	0	0	0	-34
+390-still	.tile	0	-33	0	0
+390-swim	.panel	0	0	0	-52
+390-swim	.tile	0	-52	0	0
+390-users	.panel	0	-6	0	-12
+390-users	h1	0	0	-64	0
+390-zoom	.panel	0	-2	0	7
