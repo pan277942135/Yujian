@@ -1,0 +1,20 @@
+domain,proposed_authority,old_reader_or_owner,new_reader_or_owner,proposed_action,exit_gate,now
+模型工厂导航,legacy,研发入口,仅安全跳转,复用,权限角色及原入口回归,HOLD
+原始图片与批次,legacy,image_assets,不复制用户照片,保留,来源许可和去重审查,HOLD
+人工BBox与Crop,legacy,batch_crop_reviews+dataset_crop_reviews,只读引用版本,复用,D0.1血缘与同源样本分组验证,HOLD
+FishPose关键点,D1,既有legacy实验室,无写入,复用D1,审校与版本协议核实,HOLD
+训练集及冻结版本,legacy,datasets,只读摘要,保留,manifest与class_map及拆分校验,HOLD
+模型与评估,legacy,models+training_runs+evaluations,按摘要引用,复用,训练链与端上制品对应,HOLD
+用户与登录,现行移动认证,历史对照,正式身份服务,保留单写,确认真实APK入口和会话撤销,HOLD
+用户鱼获与隐私,R3业务,历史审计,现行写路径,隔离保留,增量差异和合法授权核实,HOLD
+鱼鉴六槽,R33受控发布,历史版本与候选,沿用通行密钥与审计,整合到R35界面,指针回读与同包回退验收,HOLD
+旧CMS独有编辑,CMS,文案批导与审核,能力对接,暂保留,功能对等和写权归属核实,HOLD
+双封面,逐业务位置定权,COVER_LIST+COVER_HERO,矩阵按真实用途命名,分别映射,端侧列表和详情实证,HOLD
+透明主备,逐鱼核对,TRANSPARENT_MAIN+ALT,R35 still引用,核对后复用,主备朝向及透明度一致,HOLD
+动态预览,R35,只读候选,swim依赖still版本,增量保留,不得推断端侧已更新,HOLD
+补全与贴纸,legacy,fish_asset,只读引用合规成品,复用,来源与个人信息检查,HOLD
+徽章与成就,正式成就工程,无覆盖,R35管理候选,只做映射,90图与规则及客户端版本核实,HOLD
+R35实验库,仅测试,无,bytea与lab_identity,正式环境排除,核实不存在正式依赖,HOLD
+旧图片发布入口,当前保留,旧CMS,候选R33,条件性收口,零未迁移依赖加独立审批,HOLD
+重复对象,各源保留,历史版本,现有副本,仅列候选,原件摘要加全引用加留存要求,HOLD
+旧DB与存储,旧项目,保留训练链,原有业务副本,禁止整库退役,全部依赖消除与恢复演练,HOLD

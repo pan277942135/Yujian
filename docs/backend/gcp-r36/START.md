@@ -1,0 +1,1 @@
+执行本目录 README.md 合同与 DELIVERY.md。只在 codex/audit-r36 开发只读采集及整合方案。核对最新 main、codex/admin-r35 与 feature/fishpose-k1-d1，禁止切换和修改它们。先本地自检，再 bash docs/backend/gcp-r36/start.sh observe。复用已有访问及 VM 证据，禁止额外计量清单请求、新增资源、云变更、下载业务内容、训练和迁移。退出3是部分覆盖，自动继续可做项，勿重跑已成功部分。补齐只读适配与全部对照、成本、下线条件和回退方案。私有数据留在 VM。每轮测试后仅推本分支的工具与脱敏回执，列出未核实项和一次性最小配合清单。不得部署或合入 main。

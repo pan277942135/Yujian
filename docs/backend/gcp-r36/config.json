@@ -1,0 +1,4 @@
+{
+ "old":{"project":"gemini-api-project-503706","number":"571785698442","database":"yujian_registry","instance":"yujian-registry","buckets":["yujian-model-factory-571785698442","yujian-db-export-gemini-api-project-503706-20261013125739"]},
+ "new":{"project":"project-9ed80efd-dc7c-4960-b6b","number":"675975160410","database":"yujian_r3","instance":"yujian-r3","buckets":["project-9ed80efd-dc7c-4960-b6b-r3-media"]}
+}

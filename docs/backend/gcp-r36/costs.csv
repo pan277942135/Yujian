@@ -1,0 +1,13 @@
+environment,category,region,sku,billing_month,currency,unit,quantity,list_cost,discount,credits,net_cost,avoidable_monthly,added_monthly,one_off,source,status
+old,Cloud SQL,,,,,,,,,,,,,,,UNKNOWN
+new,Cloud SQL,,,,,,,,,,,,,,,UNKNOWN
+old,Cloud Run,,,,,,,,,,,,,,,UNKNOWN
+new,Cloud Run,,,,,,,,,,,,,,,UNKNOWN
+old,GCS data versions and retention,,,,,,,,,,,,,,,UNKNOWN
+new,GCS data versions and retention,,,,,,,,,,,,,,,UNKNOWN
+both,Retrieval and operations,,,,,,,,,,,,,,,UNKNOWN
+both,Inter-region and egress,,,,,,,,,,,,,,,UNKNOWN
+both,Backups and snapshots,,,,,,,,,,,,,,,UNKNOWN
+both,Build registry logging secrets,,,,,,,,,,,,,,,UNKNOWN
+both,Shared VM attributable portion only,,,,,,,,,,,,,,,UNKNOWN
+both,Training and jobs,,,,,,,,,,,,,,,UNKNOWN
