@@ -2066,7 +2066,7 @@
     }
     $('#crumb').textContent = '渔见管理后台　 /　 ' + menu[type]
     $('#tools').replaceChildren()
-    $('h1').textContent = menu[type] + (id ? '详情' : '')
+    $('h1').textContent = menu[type] + (id && !['users','catches'].includes(type) ? '详情' : '')
     form.className = 'row';
     form.onsubmit = null
     if (!id) filters(type, q)
@@ -2087,8 +2087,8 @@
       $('#rev').textContent = me.revision
       $('#clock').textContent = ({
         overview:'今日待办与内容进度',
-        assets:'统一管理鱼体、鱼鉴与徽章资源',
-        users:'按昵称或编号查询，点击用户查看档案和关联鱼获',
+        assets:'统一管理鱼体、鱼鉴素材与成就徽章',
+        users:'点击昵称查看用户档案和关联鱼获',
         events:'查看草稿、发布、回退与管理记录'
       })[type] || '北京时间 · ' + date(Date.now());
       root.replaceChildren()
@@ -2132,7 +2132,7 @@
         }
       } else {
         if (type === 'catches') {
-          $('#clock').textContent = '未获准地点数据，已隐藏地点检索'
+          $('#clock').textContent = '无地点权限 · 已隐藏地点检索'
           const flags = new Map(lib35?.items.filter(r => r.meta.kind === 'catch').map(r => [r.key, r
             .details.flag
           ]))

@@ -22,5 +22,7 @@ for i in {1..45}; do
  sleep 1
 done
 sed -e 's/8183/8395/g' -e '/^    q = new/,$d' -e '/headers = a.all_headers()/a\    if "write" in a.url and headers.get("origin")==origin: headers["sec-fetch-site"]="same-origin"' scripts/gcp_r32/web/browser_check.py > "$out/browser.py"
-cat scripts/gcp_r35/check.py.inc >> "$out/browser.py"
+check=check
+if [[ ${1:-} == --batch-only ]]; then check=batch; fi
+cat "scripts/gcp_r35/$check.py.inc" >> "$out/browser.py"
 python3 "$out/browser.py" "$out" "$media" "$@"

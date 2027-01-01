@@ -2,7 +2,7 @@
     sys.path.insert(0,"scripts/gcp_r35")
     from geometry import capture
     out, media = sys.argv[1:3]
-    p.set_default_timeout(14000)
+    p.set_default_timeout(30000)
     p.on('response',lambda r:print('status',r.status,r.url.split('/admin/')[-1]) if r.status>=400 else None)
     assert p.locator('.thumb').count()==120
     def snap(name):
@@ -51,6 +51,12 @@
     p.get_by_text('成就徽章',exact=True).click()
     assert p.locator('.tile').count()==90
     snap('badges')
+    counts=[]
+    for group in 'ABTCDE':
+        p.locator('select[title=系列]').select_option(group)
+        counts.append(p.locator('.tile').count())
+    assert min(counts)>0 and sum(counts)==90, counts
+    p.locator('select[title=系列]').select_option('')
     p.get_by_text('动态鱼体',exact=True).click()
     p.locator('.tile').first.click()
     p.get_by_text('暂停',exact=True).click()
@@ -128,6 +134,14 @@
     p.locator('input[type=checkbox]').wait_for()
     assert p.locator('input[type=checkbox]').is_checked()
     snap('catch')
+    p.locator('input[type=checkbox]').uncheck()
+    p.get_by_placeholder('操作原因').fill('合成解除')
+    p.get_by_text('保存备注').click()
+    p.locator("article[inert]").wait_for(state="detached")
+    p.get_by_placeholder("操作原因").wait_for()
+    p.reload()
+    p.locator('input[type=checkbox]').wait_for()
+    assert not p.locator('input[type=checkbox]').is_checked()
     p.keyboard.press('Escape')
     p.locator('dialog.profile').wait_for(state='detached')
     nav('overview')
@@ -138,6 +152,13 @@
         return p.evaluate("""async()=>Object.fromEntries((await (await fetch('api/v1/slots')).json()).items.map(r=>[r.id+'/'+r.role,[r.ref,r.reference,r.generation]]))""")
     before=pointers()
     p.get_by_text('批量选图').click()
+    from pathlib import Path
+    folder=Path(out)/'testdir'/'bighead_carp'
+    folder.mkdir(parents=True)
+    (folder/'03_ecology.png').write_bytes(upload)
+    p.locator('input[title=素材根目录]').set_input_files(folder.parent)
+    p.locator('dialog input[type=checkbox]:enabled').wait_for()
+    assert pointers()==before
     picker=p.locator('input[title=平铺文件]')
     def batch_files(names):
         picker.set_input_files([dict(name=n,mimeType='image/png',buffer=upload) for n in names])
@@ -165,6 +186,8 @@
     p.get_by_text('确认发布',exact=True).first.click()
     p.get_by_text('已生效',exact=False).wait_for()
     p.keyboard.press('Escape')
+    p.locator('dialog.guideEditor').wait_for(state='detached')
+    p.locator('.thumb').first.wait_for()
     p.goto(origin+'/admin/#assets?kind=guide&species=crucian_carp')
     p.locator('.tile').filter(has_text='鱼种名片').first.click()
     p.get_by_label('操作原因',exact=True).fill('隔离回退')

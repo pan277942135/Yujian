@@ -304,7 +304,7 @@ form.filters + #content .records{margin:0;border-radius:0 0 14px 14px}
 }
 /* Reserve stable space for the gallery summary and two-column dialogs. */
 .panel:has(.gallery)>small.bar{display:block;padding-block:11px}
-.view .zoom{height:84vh}
+.view .zoom{height:84vh;max-height:84vh}
 .guideEditor .head{min-height:63px}
 @media(min-width:881px){
  .guideEditor:not(.comparing) .stage{min-height:min(76vh,max(564px,65vh))}
@@ -314,6 +314,7 @@ form.filters + #content .records{margin:0;border-radius:0 0 14px 14px}
  .assetEditor:has(.water) canvas{height:100%;object-fit:contain}
  .assetEditor .head{padding-block:12px}
  .caught .stage{min-height:min(75vh,max(508px,65vh))}
+ .caught .pad{max-height:min(75vh,max(508px,65vh))}
  .panel:has(.matrix) .bar{flex-wrap:nowrap;padding-block:13.5px}
  .panel:has(.matrix) .bar input{min-width:118px;width:clamp(118px,14vw,210px)}
  .panel:has(.matrix) .tabs{flex-shrink:1}
@@ -328,7 +329,7 @@ form.filters + #content .records{margin:0;border-radius:0 0 14px 14px}
  dialog.guideEditor,dialog.assetEditor,dialog.profile,dialog.batch{width:100%;max-height:100dvh}
  dialog.guideEditor:not(.comparing),dialog.assetEditor:has(.water),dialog.caught{height:100dvh}
  .assetEditor .water{min-height:0}
- .assetEditor .water canvas{height:36.4vh;object-fit:contain}
+ .assetEditor .water canvas{height:36.4vh;margin:0;object-fit:contain}
  .guideEditor .head{min-height:61px}
 }
 .records .filters{margin:0;border:0;border-radius:0}
