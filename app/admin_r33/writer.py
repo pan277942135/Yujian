@@ -48,7 +48,7 @@ def verify(data, registry):
         "登录已撤销",
         403,
     )
-    if data["action"] in ("publish", "restore", "r35-publish", "r35-restore"):
+    if data["action"] in ("publish", "restore", "r35-publish", "r35-restore","r35-account"):
         proof = data["proof"]
         challenge = hashlib.sha256(
             bytes.fromhex(proof["nonce"])

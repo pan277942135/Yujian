@@ -23,7 +23,7 @@ const aliases={
  "yellowfin_culter": "黄尾 黄片 huang wei gu huang wei huang pian",
  "redfin_culter": "赤眼鳟 红眼鱼 hong yan zun chi yan zun hong yan yu"
 }
-const names={users:'用户',catches:'有效鱼获',species:'在册鱼种',ready:'数据库就绪',active_slots:'生效槽位（含旧卡）',historical:'历史缺图清单',sampled_at:'采样时间',origin:'记录来源',nickname:'昵称',disabled:'已禁用',created_at:'创建时间',avatar:'头像',consent:'模型改进授权',user_id:'所属用户',species_id:'鱼种编号',species_name:'鱼种',length_cm:'长度 cm',weight_kg:'重量 kg',captured_at:'捕获时间',bside_status:'B 面状态',photo:'主图',bside:'B 面',name_cn:'中文名',reference:'对象指纹',active:'当前生效',refs:'引用数',state:'对象状态',version:'版本',asset_role:'槽位',status:'发布状态',visual_qa_result:'视觉审核',content_qa_result:'内容审核',id:'编号'}
+const names={flag:'复核标记',latest_at:'最近鱼获',species_count:'去重鱼种',longest:'最长记录 cm',users:'用户',catches:'有效鱼获',species:'在册鱼种',ready:'数据库就绪',active_slots:'生效槽位（含旧卡）',historical:'历史缺图清单',sampled_at:'采样时间',origin:'记录来源',nickname:'昵称',disabled:'已禁用',created_at:'创建时间',avatar:'头像',consent:'模型改进授权',user_id:'所属用户',species_id:'鱼种编号',species_name:'鱼种',length_cm:'长度 cm',weight_kg:'重量 kg',captured_at:'捕获时间',bside_status:'B 面状态',photo:'主图',bside:'B 面',name_cn:'中文名',reference:'对象指纹',active:'当前生效',refs:'引用数',state:'对象状态',version:'版本',asset_role:'槽位',status:'发布状态',visual_qa_result:'视觉审核',content_qa_result:'内容审核',id:'编号'}
 const labels={COVER_HERO:'封面',HERO:'主视觉',IDENTIFICATION:'识别',ECO:'生态',GEAR:'装备',SKILL:'技巧'}
 function el(parent,tag,text,attrs={}){
  const n=document.createElement(tag);n.textContent=text??'';Object.assign(n,attrs);parent.append(n);return n
@@ -59,18 +59,28 @@ function table(rows,type){
  const tr=el(t,'tr')
  if(type==='versions')image(el(tr,'td'),'asset',row.id)
  else if(type!=='gaps')link(el(tr,'td'),'详情',type+'/'+encodeURIComponent(row.id))
- for(const k of cols)el(tr,'td',show(k,row[k]))
+ for(const k of cols){
+   const td=el(tr,'td')
+   if(k==='user_id')link(td,row[k],'users/'+encodeURIComponent(row[k]))
+   else if(k==='species_name')link(td,row[k],'species/'+encodeURIComponent(row.species_id))
+   else if(['avatar','photo'].includes(k)){
+     if(row[k]&&me.media)el(td,'img','',{className:'mini',loading:'lazy',alt:'图片不可读',src:'api/v1/media/'+(k==='photo'?'catch':'avatar')+'/'+encodeURIComponent(row.id)+'?size=192'})
+     else td.textContent=row[k]?'无权限':'缺图'
+   }else td.textContent=show(k,row[k])
+ }
  }
 }
 function filters(type,q){
- const fields={users:{q:'昵称',status:'账号状态'},catches:{user_id:'用户编号',species_id:'鱼种编号',from:'起始日期',to:'结束日期'}}[type]
+ const fields={users:{q:'昵称 / 用户 ID',status:'账号状态',sort:'注册时间'},catches:{q:'鱼种 / 编号',sort:'捕获时间',flag:'标记',user_id:'用户编号',species_id:'鱼种编号',from:'起始日期',to:'结束日期'}}[type]
  if(!fields)return
  for(const [name,label] of Object.entries(fields)){
- const n=el(form,name==='status'?'select':'input','',{name,placeholder:label,title:label})
+ const n=el(form,['sort','flag','status'].includes(name)?'select':'input','',{name,placeholder:label,title:label})
  n.setAttribute('aria-label',label)
+ if(name==='sort')for(const [value,t] of [['desc','最新优先'],['asc','最早优先']])el(n,'option',t,{value})
+ if(name==='flag')for(const [value,t] of [['','全部标记'],['yes','已标记'],['no','未标记']])el(n,'option',t,{value})
  if(name==='status')for(const [value,t] of [['','全部状态'],['enabled','正常'],['disabled','已禁用']])el(n,'option',t,{value})
  if(['from','to'].includes(name))n.type='date'
- n.value=q.get(name)||''
+ n.value=q.get(name)||(name==='sort'?'desc':'')
  }
  el(form,'button','查询')
  form.onsubmit=e=>{e.preventDefault();const p=new URLSearchParams();for(const [k,v] of new FormData(form))if(v)p.set(k,v);location.hash=type+'?'+p}
@@ -161,7 +171,110 @@ function thumbnails(box){
  box.querySelectorAll('canvas').forEach(img=>observer.observe(img))
  disposeImages=()=>{stopped=true;observer.disconnect();jobs.forEach(a=>a.abort())}
 }
+async function inspectFile(f){
+ const mime={'jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','png':'image/png'}[f.name.split('.').pop().toLowerCase()]
+ if(!mime||mime!==f.type||!f.size||f.size>10485760)throw Error('扩展名、类型或大小不符合要求')
+ const bytes=await f.arrayBuffer(),header=new Uint8Array(bytes)
+ const tag=(at,len)=>String.fromCharCode(...header.slice(at,at+len))
+ const detected=tag(0,4)==='RIFF'&&tag(8,4)==='WEBP'?'image/webp':
+   header[0]===137&&tag(1,3)==='PNG'?'image/png':
+   header[0]===255&&header[1]===216&&header[2]===255?'image/jpeg':''
+ if(detected!==mime)throw Error('文件内容与类型不符')
+ if(window.ImageDecoder){
+   const decoder=new ImageDecoder({data:bytes,type:mime})
+   try{
+     await decoder.tracks.ready
+     if(decoder.tracks.selectedTrack.animated)throw Error('不支持动画')
+   }finally{decoder.close()}
+ }
+ const bitmap=await createImageBitmap(f)
+ const {width,height}=bitmap
+ bitmap.close()
+ if(width*height>24000000)throw Error('超过 2400 万像素')
+ return width+' × '+height
+}
+function batchEditor(rows){
+ const d=el(document.body,'dialog','',{className:'editor'})
+ let busy=false,stop=false,jobs=[]
+ el(d,'button','关闭').onclick=()=>{if(!busy)d.close()}
+ d.onclose=()=>d.remove()
+ d.oncancel=e=>{if(busy){stop=true;e.preventDefault()}}
+ el(d,'h2','批量选图')
+ el(d,'p','先在本机核对。支持鱼种目录、00–05 文件名或 species_id__ROLE.webp，最多 120 张。只保存草稿。')
+ const files=el(d,'input','',{type:'file',multiple:true,title:'平铺文件'})
+ const folder=el(d,'input','',{type:'file',multiple:true,webkitdirectory:true,title:'素材根目录'})
+ const reason=el(d,'input','',{placeholder:'批量操作原因',maxLength:150})
+ const save=el(d,'button','保存选中草稿',{className:'main'}),retry=el(d,'button','仅重试失败项')
+ el(d,'button','取消余项').onclick=()=>stop=true
+ const msg=el(d,'p'),out=el(d,'div')
+ function lock(value){busy=value;files.disabled=folder.disabled=save.disabled=retry.disabled=value}
+ function parse(f){
+   const parts=(f.webkitRelativePath||f.name).replace(/\.[^.]+$/,'').split('/')
+   const [id,name,...rest]=parts.length===1?parts[0].split('__'):parts.slice(-2)
+   if(rest.length||parts.length>3)return
+   const index=['00_cover_hero','01_hero','02_identification','03_ecology','04_gear','05_skill'].indexOf(name)
+   return rows.find(r=>r.id===id&&r.role===(index<0?name:roles[index]))
+ }
+ files.onchange=folder.onchange=async e=>{
+   lock(true);stop=false;out.replaceChildren()
+   const list=[...e.target.files];e.target.value=''
+   jobs=list.map(f=>({f,row:parse(f)}))
+   for(const job of jobs){
+     const {row,f}=job,a=el(out,'article',f.webkitRelativePath||f.name)
+     const pick=job.pick=el(a,'input','',{type:'checkbox',disabled:true})
+     const status=job.status=el(a,'span')
+     try{
+       if(stop)throw Error('已取消')
+       if(list.length>120)throw Error('超过 120 项，请分批选择')
+       if(!row)throw Error('未知鱼种、槽位或命名冲突')
+       if(jobs.filter(j=>j.row===row).length!==1)throw Error('重复目标')
+       if(row.draft)throw Error('已有草稿')
+       if(row.state==='绑定冲突')throw Error('绑定歧义')
+       status.textContent=row.name_cn+' · '+row.role+' · '+await inspectFile(f)
+       pick.disabled=false
+     }catch(err){status.textContent='跳过 · '+err.message}
+   }
+   lock(false)
+ }
+ async function run(again){
+   const why=reason.value.trim()
+   if(!why||why.length>150){msg.textContent='填写 1–150 字原因';return}
+   lock(true);stop=false
+   for(const job of jobs){
+     const {row,f,pick,status}=job
+     if(pick.disabled||!pick.checked||again&&!job.failed)continue
+     if(stop){status.textContent='取消 · 未上传';continue}
+     job.failed=false
+     try{
+       const data=await get('asset-history/'+row.id+'/'+row.role)
+       if(data.entries.some(r=>r.action==='publish')){status.textContent='跳过 · 已有草稿';pick.disabled=true;continue}
+       const key=crypto.randomUUID(),payload=new FormData()
+       const body={species_id:row.id,role:row.role,expected:data.expected,request_id:key,reason:why,target:'',mime:f.type}
+       payload.append('meta',JSON.stringify(body))
+       payload.append('image',f,'upload.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f.type]))
+       status.textContent='上传中'
+       pick.disabled=true
+       const result=await fetch('/admin/write/v1/upload',{method:'POST',body:payload,headers:{'X-CSRF':data.csrf,'X-R323':'1','Idempotency-Key':key}})
+       if(!result.ok){
+         if(result.status<500)pick.disabled=false
+         throw Error('HTTP '+result.status)
+       }
+       if((await result.json()).state!=='DRAFT')throw Error('需核对')
+       status.textContent='成功 · 草稿已保存';row.draft=true
+     }catch(err){job.failed=!pick.disabled;status.textContent=(job.failed?'失败':'结果未知，先核对记录')+' · '+err.message}
+   }
+   lock(false);render()
+ }
+ save.onclick=()=>run(false);retry.onclick=()=>run(true)
+ d.showModal()
+}
+
 function matrix(data,q){
+ if(writable()){
+   const batch=el($('h1'),'button','批量选图',{className:'main'})
+   batch.prepend(icon(12))
+   batch.onclick=()=>batchEditor(data.items)
+ }
  const rows=data.items,groups=new Map()
  for(const row of rows){
    if(!groups.has(row.id))groups.set(row.id,new Map())
@@ -205,6 +318,7 @@ function matrix(data,q){
        if(!r){td.textContent='待核验';continue}
        const b=el(td,'button','',{className:match.includes(r)?'thumb':'thumb dim',title:name+' · '+role+' · '+r.state})
        b.setAttribute('aria-label',b.title)
+       if(!r.ref||r.state==='当前缺失')b.classList.add('empty')
        if(r.ref&&me.media&&r.state!=='当前缺失')el(b,'canvas').dataset.src='api/v1/media/asset/'+encodeURIComponent(r.ref)+'?size=192'
        else b.textContent=r.ref&&!me.media?'无媒体权限':r.state
        if(r.draft||r.state==='旧链接冲突')el(b,'span',r.draft?'草稿':'旧链异常')
@@ -222,21 +336,25 @@ function matrix(data,q){
 
 function editor(row,rows=[row]){
  const dialog=el(document.body,'dialog','',{className:'editor'})
- const close=el(dialog,'button','关闭')
+ dialog.classList.add('guideEditor')
+ const head=el(dialog,'div','',{className:'head row'})
+ el(head,'h2',row.name_cn+' · '+titles[roles.indexOf(row.role)])
+ el(head,'span','',{className:'right'})
+ const close=el(head,'button','关闭',{className:'link'})
  const canLeave=()=>!busy&&(!dialog.querySelector('input[type=file]')?.files.length||confirm('放弃未保存的候选图？'))
  close.onclick=()=>{if(canLeave())dialog.close()}
  dialog.oncancel=e=>{if(!canLeave())e.preventDefault()}
  for(const [label,delta] of [['上一张',-1],['下一张',1]]){
    const next=rows.find(x=>x.role===roles[(roles.indexOf(row.role)+delta+6)%6])
-   if(next)el(dialog,'button',label).onclick=()=>{if(canLeave()){dialog.close();editor(next,rows)}}
+   if(next)el(head,'button',label,{className:'link'}).onclick=()=>{if(canLeave()){dialog.close();editor(next,rows)}}
  }
  dialog.onclose=()=>dialog.remove()
- el(dialog,'h2',row.name_cn+' · '+labels[row.role])
+ head.append(close)
  const status=el(dialog,'p','加载中…')
  status.setAttribute('role','status')
  const split=el(dialog,'div','',{className:'split'})
- const stage=el(split,'div','',{className:'stage light'})
- const area=el(split,'div')
+ const stage=el(split,'div','',{className:'stage'})
+ const area=el(split,'div','',{className:'pad'})
  const url='asset-history/'+encodeURIComponent(row.id)+'/'+row.role
  let busy=false
  dialog.showModal()
@@ -245,19 +363,33 @@ function editor(row,rows=[row]){
    const data=await get(url)
    area.replaceChildren()
    status.textContent=message
-   el(area,'p','当前版本 '+(data.current||'未绑定'))
+   const info=el(area,'div','',{className:'row'})
+   el(info,'span','鱼鉴图片',{className:'pill mint'})
+   el(info,'span','当前版本 '+(data.current||'未绑定'),{className:'pill gray'})
+   link(info,'关联资产 ›','assets?kind=guide&species='+row.id)
+   info.lastChild.onclick=e=>{if(canLeave())dialog.close();else e.preventDefault()}
+   el(area,'h3','使用位置')
+   el(area,'p',titles[roles.indexOf(row.role)]+' · '+(row.ref?String(row.ref).startsWith('c')?'旧卡':'版本绑定':'未绑定'))
    stage.replaceChildren()
    if(data.current&&me.media){
      const img=el(stage,'img','',{src:'api/v1/media/asset/'+data.current+'?size=1600',alt:'当前生效图'})
      img.onclick=()=>zoom(img.src)
+     el(stage,'button','放大查看').onclick=img.onclick
+     img.onload=()=>el(info,'small',img.naturalWidth+' × '+img.naturalHeight+' 预览')
      img.onerror=()=>img.replaceWith('当前原图不可读，无法保证回退')
    }else stage.textContent=data.current?'无媒体权限':'未绑定，暂无可恢复原图'
    el(area,'small',row.role+' · '+row.state+' · '+(row.reference||'待核验'))
    if(data.title)el(area,'strong',data.title)
    if(data.description)el(area,'p',data.description)
+   el(area,'div','',{className:'line'})
+   el(area,'h3','替换图片')
    const reason=el(area,'input','',{placeholder:'填写操作原因（必填）',maxLength:150})
    reason.setAttribute('aria-label','操作原因')
    const field=el(area,'input','',{type:'file',accept:'image/jpeg,image/png,image/webp',title:'选择新图片'})
+   const pick=el(area,'button','选择或拖入新图片',{className:'drop'})
+   pick.onclick=()=>field.click()
+   el(area,'small','JPG、PNG、WebP · ≤ 10 MiB · ≤ 2400 万像素')
+   area.append(reason,field)
    const picture=el(area,'canvas','',{hidden:true})
    async function draw(blob,canvas){
      const im=await createImageBitmap(blob)
@@ -276,9 +408,12 @@ function editor(row,rows=[row]){
      if(!f)return
      try{
        if(f.size>10485760)throw Error('文件超过 10 MiB')
+       await inspectFile(f)
        await draw(f,picture)
      }catch(e){field.value='';alertError(e)}
    }
+   pick.ondragover=stage.ondragover=e=>e.preventDefault()
+   pick.ondrop=stage.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length===1){field.files=e.dataTransfer.files;field.onchange()}}
    async function send(path,content,key){
      const headers={'X-R323':'1','X-CSRF':data.csrf,'Idempotency-Key':key}
      if(!(content instanceof FormData)){headers['Content-Type']='application/json';content=JSON.stringify(content)}
@@ -315,7 +450,7 @@ function editor(row,rows=[row]){
        render()
      }catch(e){alertError(e)}finally{busy=false}
    }
-   el(area,'button','上传并保存草稿').onclick=()=>act('upload')
+   el(area,'button','上传并保存草稿',{className:'main'}).onclick=()=>act('upload')
    el(area,'button','重新加载版本').onclick=()=>refresh().catch(alertError)
    el(area,'h3','草稿与可回退版本')
    if(!data.entries.length)el(area,'p','暂无草稿或经过核验的历史版本')
@@ -457,8 +592,8 @@ async function save35(item,csrf,action,reason,fields={},file){
    body.mime=file.type
    payload=new FormData()
    payload.append('meta',JSON.stringify(body));payload.append('image',file,'upload.'+ext)
- }else if(['publish','restore'].includes(action)){
-   if(!confirm('已核对图片与依赖，确认更新隔离库？'))return false
+ }else if(['publish','restore','account'].includes(action)){
+   if(!confirm(action==='account'?'确认变更合成账号 '+item.key+'？旧会话将失效。':'已核对图片与依赖，确认更新隔离库？'))return false
    payload.credential=await stepUp(await post('/auth/write-options',{action:'r35-'+action,body}))
  }
  const result=await post('/admin/write/r35/'+action,payload)
@@ -579,7 +714,7 @@ function assetPage(data,library,q){
    for(const item of list){
      const {row,meta:m}=item
      const a=el(grid,'button','',{className:'tile'})
-     const src=row?(row.ref&&me.media?'api/v1/media/asset/'+row.ref+'?size=192':''):media35(m.depends_on||item.key,m.depends_on?item.details.dependency:item.live)
+     const src=row?(row.ref&&row.state!=='当前缺失'&&me.media?'api/v1/media/asset/'+row.ref+'?size=192':''):media35(m.depends_on||item.key,m.depends_on?item.details.dependency:item.live)
      if(src)el(a,'img','',{src,loading:'lazy',alt:m.name})
      const label=el(a,'div',m.name)
      el(label,'b',item.draft?'有草稿':row?row.state:(m.series||'')+' · v'+item.live)
@@ -615,6 +750,152 @@ function eventPage(data,extra,library){
  bar.oninput=draw;draw()
 }
 
+function exportPage(type,rows,q){
+ const keys=type==='users'?['nickname','id','catches','latest_at','created_at','disabled']:['species_name','user_id','length_cm','weight_kg','captured_at','bside_status','flag']
+ const safe=value=>{
+   const s=String(value??'')
+   return '"'+(/^[\s\u0000-\u001f]*[=+@\-＝＋＠－]|^[\t\r\n]/u.test(s)?"'":'')+s.replaceAll('"','""')+'"'
+ }
+ const page=1+Math.floor(Number(q.get('cursor')||0)/Number(q.get('limit')||20))
+ const b=el($('h1'),'button','导出当前页 CSV · 第 '+page+' 页 / '+rows.length+' 行',{disabled:!rows.length})
+ b.onclick=()=>{
+   const lines=[keys.map(k=>names[k]),...rows.map(r=>keys.map(k=>show(k,r[k])))]
+   const blob=new Blob(['\ufeff'+lines.map(line=>line.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
+   const a=el(root,'a','',{href:URL.createObjectURL(blob),download:type+'-'+page+'.csv'})
+   a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)
+ }
+}
+function businessList(type,rows){
+ const users=type==='users'
+ const panel=el(root,'div','',{className:'panel records'})
+ const t=el(el(panel,'div','',{className:'scroll'}),'table'),head=el(t,'tr')
+ const cols=users?['用户','鱼获数','最近鱼获','注册日期','状态','操作']:['鱼获示意','鱼种','所属用户','长度 / 重量','时间','处理状态','操作']
+ for(const name of cols)el(head,'th',name)
+ for(const row of rows){
+   const tr=el(t,'tr'),path=type+'/'+encodeURIComponent(row.id)
+   if(users){
+     const user=link(el(tr,'td'),'',path)
+     user.className='row'
+     if(row.avatar&&me.media)el(user,'img','',{src:'api/v1/media/avatar/'+encodeURIComponent(row.id)+'?size=192',loading:'lazy',className:'avatar',alt:'头像'})
+     else el(user,'span',row.nickname?.[0]||'—',{className:'avatar'})
+     const name=el(user,'div',row.nickname||'—')
+     el(name,'small',row.id)
+     for(const v of [row.catches,row.latest_at?date(row.latest_at):'—',date(row.created_at)])el(tr,'td',v)
+     el(el(tr,'td'),'span',row.disabled?'已停用':'正常',{className:'pill '+(row.disabled?'red':'mint')})
+   }else{
+     const pic=link(el(tr,'td'),'',path)
+     if(row.photo&&me.media)el(pic,'img','',{src:'api/v1/media/catch/'+encodeURIComponent(row.id)+'?size=192',loading:'lazy',className:'mini',alt:'主图不可读'})
+     else el(pic,'span',row.photo?'无权限':'缺图',{className:'mini gray'})
+     const species=el(tr,'td')
+     if(row.species_id)link(species,row.species_name||row.species_id,'species/'+encodeURIComponent(row.species_id))
+     else species.textContent=row.species_name||'待识别'
+     if(row.flag)el(species,'span','待核查',{className:'pill amber'})
+     link(el(tr,'td'),row.user_id,'users/'+encodeURIComponent(row.user_id))
+     el(tr,'td',(row.length_cm??'—')+' cm · '+(row.weight_kg??'—')+' kg')
+     el(tr,'td',date(row.captured_at));el(tr,'td',row.bside_status||'待核验')
+   }
+   link(el(tr,'td'),users?'查看档案 ›':'查看详情 ›',path)
+ }
+ el(panel,'div',rows.length?'本页 '+rows.length+' 条记录':'暂无记录',{className:'bottom'})
+}
+async function businessDialog(type,id,row,lib,current){
+ const users=type==='users'
+ const d=el(root,'dialog','',{className:'profile'})
+ const head=el(d,'div','',{className:'head row'})
+ el(head,'h2',(users?'用户档案':'鱼获详情')+' · '+id)
+ const body=el(d,'div','',{className:'pad'})
+ let dirty=false
+ d.oninput=()=>dirty=true
+ const leave=()=>!dirty||confirm('放弃未保存的修改？')
+ function back(){
+   if(!leave())return
+   if(history.state?.prior)history.back()
+   else location.hash=type
+ }
+ d.oncancel=e=>{e.preventDefault();back()}
+ el(head,'button','关闭',{className:'right link'}).onclick=back
+ d.showModal()
+ if(users){
+   const info=el(body,'div','',{className:'row'})
+   el(info,'span',row.nickname?.[0]||'—',{className:'avatar'})
+   el(info,'b',row.nickname||'—')
+   el(info,'span',row.disabled?'已停用':'正常',{className:'pill '+(row.disabled?'red':'mint')})
+   el(info,'small','注册于 '+date(row.created_at)+' · 模型改进授权 '+show('consent',row.consent),{className:'right'})
+   el(body,'div','累计 '+row.catches+' 条鱼获　·　'+row.species_count+' 个鱼种　·　最长记录 '+(row.longest??'—')+' cm',{className:'note gray'})
+   link(body,'关联鱼获','catches?user_id='+encodeURIComponent(id))
+   const related=el(body,'div','',{className:'row'})
+   if(!row.catches)el(related,'p','暂无鱼获')
+   else get('catches?limit=6&user_id='+encodeURIComponent(id)).then(data=>{
+     if(current!==seq)return
+     for(const item of data.items)link(related,(item.species_name||'待识别')+' · '+(item.length_cm??'—')+' cm','catches/'+item.id)
+   }).catch(()=>el(related,'p','关联鱼获读取失败'))
+ }else{
+   const pair=el(body,'div','',{className:'pair'})
+   for(const [kind,k] of [['catch','photo'],['bside','bside']]){
+     const area=el(pair,'div',names[k])
+     if(row[k]&&me.media){
+       const img=el(area,'img','',{src:'api/v1/media/'+kind+'/'+encodeURIComponent(id)+'?size=640',alt:'图片不可读'})
+       img.onclick=()=>zoom(img.src)
+     }else el(area,'div',row[k]?'无权限':'缺图',{className:'note gray'})
+   }
+   const info=el(body,'div','',{className:'row note gray'})
+   el(info,'b',row.species_name||'待识别')
+   el(info,'span',(row.length_cm??'—')+' cm · '+(row.weight_kg??'—')+' kg · '+date(row.captured_at)+' · B 面 '+(row.bside_status||'待核验'))
+   link(info,'用户档案 · '+row.user_id,'users/'+encodeURIComponent(row.user_id))
+   if(row.species_id)link(info,'关联鱼鉴','species/'+encodeURIComponent(row.species_id))
+   el(body,'p','无获准地点数据')
+ }
+ el(body,'div','',{className:'line'})
+ reviewPanel(type,id,lib,row,body)
+}
+function reviewPanel(type,id,lib,row,body){
+ const key=(type==='users'?'user':'catch')+'/'+id
+ const item=lib?.items.find(i=>i.key===key)
+ const box=el(body,'article')
+ el(box,'h3','内部管理')
+ if(!item){el(box,'p','当前会话无独立备注及管理权限');return}
+ const note=el(box,'textarea','',{value:item.details.note,maxLength:500,placeholder:'内部备注'})
+ const flag=el(el(box,'label',type==='catches'?'标记待复核':''),'input','',{type:'checkbox',checked:item.details.flag,hidden:type==='users'})
+ const reason=el(box,'input','',{placeholder:'操作原因',maxLength:150})
+ const status=el(box,'p')
+ async function apply(action,fields){
+   box.inert=true
+   try{
+     if(await save35(item,lib.csrf,action,reason.value,fields))await render()
+   }catch(e){status.textContent=e.message}finally{box.inert=false}
+ }
+ el(box,'button','保存备注',{className:'main'}).onclick=()=>apply('review',{note:note.value,flag:flag.checked})
+ if(type==='users'){
+   if(item.meta.authority==='synthetic')el(box,'button',row.disabled?'恢复账号':'停用账号').onclick=()=>apply('account',{disabled:!row.disabled})
+   else el(box,'p','未接通权威认证服务，无法停用或恢复')
+ }
+}
+async function dashboard(data,current){
+ el($('h1'),'button','进入鱼鉴 →',{className:'main'}).onclick=()=>location.hash='species'
+ const inv=document.documentElement.dataset.preflight?await loadInventory().catch(()=>null):null
+ if(seq!==current)return
+ const jump=url=>()=>location.hash=url
+ const drafts=inv?.events?inv.items.filter(r=>r.draft).length:'待核验'
+ stats([['用户',data.users,jump('users')],['有效鱼获',data.catches,jump('catches')],['已绑定素材',data.active_slots,jump('species')],['鱼鉴草稿',drafts,jump('species?state=有草稿')]])
+ const panel=el(root,'div','',{className:'panel bar'})
+ el(panel,'h2','待办事项');panel.classList.add('todos')
+ for(const [state,role] of [['待补图','COVER_HERO'],['缺原图',''],['旧链异常',''],['绑定歧义',''],['未绑定','']]){
+   const matches=inv?.items.filter(r=>role?r.role===role&&['当前缺失','未绑定'].includes(r.state):r.state===({'缺原图':'当前缺失','旧链异常':'旧链接冲突','绑定歧义':'绑定冲突'}[state]||state))
+   link(el(panel,'p'),(role?'封面待补':state)+' · '+(matches?.length??'待核验'),'species?'+new URLSearchParams({state,role}))
+ }
+ link(el(panel,'p'),'草稿待发布 · '+drafts,'species?state=有草稿')
+ link(el(panel,'p'),'历史清单 · '+(data.historical??'待核验'),'gaps')
+ el(panel,'p','对象解码、移动网关读取及客户端实显分别待核验')
+ cards({ready:data.ready,species:data.species,sampled_at:data.sampled_at,origin:data.origin})
+}
+
+function restorePosition(){
+ const state=history.state
+ scrollTo(0,state?.scroll||0)
+ if(!state)return
+ $('.scroll')?.scrollTo(state.left||0,state.box||0)
+ Array.from(root.querySelectorAll('a')).find(a=>a.getAttribute('href')===state.focus)?.focus({preventScroll:true})
+}
 async function render(){
  disposeImages()
  const current=++seq
@@ -630,14 +911,17 @@ async function render(){
  }
  $('#crumb').textContent='渔见管理后台　 /　 '+menu[type]
  $('h1').textContent=menu[type]+(id?'详情':'')
- filters(type,q)
+ if(!id)filters(type,q)
  try{
  const matrixMode=type==='species'&&!id&&document.documentElement.dataset.preflight
- const [identity,data]=await Promise.all([get('me'),matrixMode?loadInventory():['assets','events'].includes(type)?Promise.resolve(null):get(path+'?'+q)])
+ const business=['users','catches'].includes(type)
+ const params=new URLSearchParams(q)
+ params.delete('flag')
+ const [identity,data,lib35]=await Promise.all([get('me'),matrixMode?loadInventory():['assets','events'].includes(type)?Promise.resolve(null):get(path+'?'+params),business&&writable()?get('r35/list').catch(()=>null):null])
  if(seq!==current)return
  me=identity;$('#account').textContent=me.account;$('#rev').textContent=me.revision
  $('#clock').textContent='北京时间 · '+date(Date.now());root.replaceChildren()
- if(matrixMode){matrix(data,q);return}
+ if(matrixMode){matrix(data,q);restorePosition();return}
  if(type==='assets'||type==='events'){
    if(!document.documentElement.dataset.preflight){el(root,'p','IAM 预览未开放扩展资产');return}
    const [slots,lib,events]=await Promise.all([loadInventory(),writable()?get('r35/list').catch(()=>null):null,type==='events'&&writable()?get('r35/events').catch(()=>null):null])
@@ -646,15 +930,38 @@ async function render(){
    else eventPage(slots,events,lib)
    return
  }
- if(type==='overview'){cards(data);el(root,'p','生效槽位按版本绑定及旧卡回退统计。实际可读性请查看图片核查。')}
+ if(type==='overview')await dashboard(data,current)
+ else if(id&&business){await businessDialog(type,id,data,lib35,current);return}
  else if(id){
  el(root,'button','返回列表').onclick=()=>{if(history.state?.prior)history.back();else location.hash=type}
  const {versions,slots,...row}=data;cards(row)
- if(type==='users')link(root,'关联鱼获','catches?user_id='+encodeURIComponent(id))
- for(const [k,kind] of [['avatar','avatar'],['photo','catch'],['bside','bside']])if(row[k]){el(root,'h3',names[k]);image(root,kind,id)}
  if(slots){cards(slots,true);table(versions,'versions')}
  }else{
- table(data.items,type)
+ if(type==='catches'){
+   $('#clock').textContent='未获准地点数据，已隐藏地点检索'
+   const flags=new Map(lib35?.items.filter(r=>r.meta.kind==='catch').map(r=>[r.key,r.details.flag]))
+   const filter=q.get('flag')
+   if(filter){
+     if(!lib35)throw Error('当前无标记读取权限')
+     const query=new URLSearchParams(params)
+     query.set('limit','100');query.delete('cursor')
+     const offset=Number(q.get('cursor')||0),filtered=[]
+     let page
+     do{
+       page=await get('catches?'+query)
+       if(seq!==current)return
+       filtered.push(...page.items.filter(r=>flags.get('catch/'+r.id)===(filter==='yes')))
+       query.set('cursor',page.next)
+     }while(page.next!=null&&filtered.length<=offset+20)
+     data.items=filtered.slice(offset,offset+20)
+     data.next=filtered.length>offset+20?offset+20:null
+   }
+   for(const r of data.items)r.flag=flags.get('catch/'+r.id)??null
+ }
+ if(business){
+   exportPage(type,data.items,q)
+   businessList(type,data.items)
+ }else table(data.items,type)
  const offset=Number(q.get('cursor')||0)
  if(offset){q.set('cursor',Math.max(0,offset-20));link(root,'上一页',type+'?'+q)}
  if(data.next!=null){q.set('cursor',data.next);link(root,'下一页',type+'?'+q)}
@@ -665,10 +972,11 @@ async function render(){
    preflight(rows,id)
    if(!id)root.prepend(root.lastChild)
  }
- scrollTo(0,history.state?.scroll||0)
+ restorePosition()
  }catch(e){if(seq===current){root.textContent=e.message+' ';el(root,'button','重试').onclick=render}}
 }
-document.addEventListener('click',e=>{if(e.target.tagName==='A')history.replaceState({...history.state,scroll:scrollY},'')})
+document.addEventListener('click',e=>{const a=e.target.closest('a')
+ if(a)history.replaceState({...history.state,scroll:scrollY,box:$('.scroll')?.scrollTop,left:$('.scroll')?.scrollLeft,focus:a.getAttribute('href')},'')})
 window.onhashchange=e=>{if(!history.state)history.replaceState({prior:true},'');render()}
 window.onpagehide=()=>{root.replaceChildren();$('#account').textContent=''}
 window.onpageshow=e=>{if(e.persisted)location.reload()}

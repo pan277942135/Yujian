@@ -1,11 +1,15 @@
     import sys
     out, media = sys.argv[1:3]
-    p.set_default_timeout(9000)
+    p.set_default_timeout(14000)
     p.on('response',lambda r:print('status',r.status,r.url.split('/admin/')[-1]) if r.status>=400 else None)
     assert p.locator('.thumb').count()==120
     def snap(name):
-        p.wait_for_timeout(600)
-        p.screenshot(path=out+'/'+str(p.viewport_size['width'])+'-'+name+'.png')
+        start = p.viewport_size
+        for w,h in ([(start['width'],start['height'])] if name=='matrix' else [(1440,930),(1024,768),(390,844)]):
+            p.set_viewport_size(dict(width=w,height=h))
+            p.wait_for_timeout(300)
+            p.screenshot(path=f'{out}/{w}-{name}.png')
+        p.set_viewport_size(start)
     for width,height in [(1440,930),(1024,768),(390,844)]:
         p.set_viewport_size(dict(width=width,height=height))
         snap('matrix')
@@ -27,6 +31,9 @@
     p.locator('.tile').first.wait_for()
     snap('still')
     assert p.locator('.tile').count()==20
+    p.get_by_text('鱼鉴素材',exact=True).click()
+    assert p.locator('.tile').count()==120
+    snap('guide')
     p.get_by_text('成就徽章',exact=True).click()
     assert p.locator('.tile').count()==90
     snap('badges')
@@ -60,6 +67,69 @@
         for action in ['保存草稿','核对并发布']*2+['回退至此版本']:
             asset_change(category,action)
     print('Both asset kinds upload, reload, publish, restore passed',flush=True)
+    def nav(route):
+        p.locator('nav a[href="#'+route+'"]').click()
+        p.locator('#content').get_by_text('加载中…',exact=True).wait_for(state='hidden')
+    nav('users')
+    p.locator('table tr').nth(1).wait_for()
+    snap('users')
+    assert p.locator('table tr').count()==21
+    with p.expect_download() as download:
+        p.get_by_text('导出当前页 CSV',exact=False).click()
+    import csv
+    assert len(list(csv.reader(open(download.value.path(),encoding='utf-8-sig'))))==21
+    p.locator('table a').first.click()
+    p.get_by_placeholder('内部备注').fill('合成用户备注')
+    p.get_by_placeholder('操作原因').fill('测试')
+    p.get_by_text('保存备注').click()
+    p.locator("article[inert]").wait_for(state="detached")
+    p.get_by_placeholder("操作原因").wait_for()
+    p.reload()
+    assert p.get_by_placeholder('内部备注').input_value()=='合成用户备注'
+    snap('profile')
+    for label,expected in [('停用账号','恢复账号'),('恢复账号','停用账号')]:
+        p.get_by_placeholder('操作原因').fill('测试')
+        p.get_by_text(label,exact=True).click()
+        p.get_by_text(expected,exact=True).wait_for()
+    p.get_by_text('关联鱼获').click()
+    p.locator('table tr').nth(1).wait_for()
+    snap('catches')
+    p.locator('table a').first.click()
+    p.locator('input[type=checkbox]').check()
+    p.get_by_placeholder('操作原因').fill('合成复核')
+    p.get_by_text('保存备注').click()
+    p.locator("article[inert]").wait_for(state="detached")
+    p.get_by_placeholder("操作原因").wait_for()
+    p.reload()
+    p.locator('input[type=checkbox]').wait_for()
+    assert p.locator('input[type=checkbox]').is_checked()
+    snap('catch')
+    p.keyboard.press('Escape')
+    p.locator('dialog.profile').wait_for(state='detached')
+    nav('overview')
+    p.get_by_text('待办事项').wait_for()
+    snap('overview')
+    nav('species')
+    p.get_by_text('批量选图').click()
+    p.locator('input[title=平铺文件]').set_input_files([dict(name=n,mimeType='image/png',buffer=upload) for n in ('bighead_carp__COVER_HERO.png','bad.png')])
+    p.get_by_text('跳过',exact=False).first.wait_for()
+    snap('batch')
+    p.locator('dialog input[type=checkbox]').first.check()
+    p.get_by_placeholder('批量操作原因').fill('合成批量')
+    p.get_by_text('保存选中草稿').click()
+    p.get_by_text('成功 · 草稿已保存').wait_for()
+    p.keyboard.press('Escape')
+    p.reload()
+    p.get_by_text('有草稿',exact=True).click()
+    p.locator('.thumb:not(.dim)').first.click()
+    p.get_by_text('核对图片',exact=True).first.click()
+    p.locator('.editor article canvas').first.wait_for()
+    snap('compare')
+    p.keyboard.press('Escape')
+    nav('events')
+    p.locator('table tr').nth(1).wait_for()
+    snap('events')
+    print('Reviews, account, CSV, batch and journal passed',flush=True)
     if '--hold' in sys.argv:
         p.pause()
     browser.close()

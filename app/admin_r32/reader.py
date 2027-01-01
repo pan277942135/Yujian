@@ -213,21 +213,26 @@ def page(sql, cursor, limit, **p):
 limit_q = Query(20, ge=1, le=100)
 cursor_q = Query(0, ge=0, le=100000)
 users_sql = """select u.id,left(u.nickname,1)||'••' nickname,u.disabled,u.created_at,
-u.avatar_object_name is not null avatar,(select count(*) from fish_catches f where f.user_id=u.id and f.deleted_at is null) catches"""
+u.avatar_object_name is not null avatar,stats.catches,stats.latest_at"""
+user_stats = """ from users u cross join lateral (
+select count(*) catches,max(captured_at) latest_at,count(distinct species_id) species_count,
+max(length_cm) longest from fish_catches f where f.user_id=u.id and f.deleted_at is null) stats"""
 
 
 @app.get(api + "/users")
 def users(
     q: str = Query("", max_length=64),
     status: str = Query("", pattern="^(enabled|disabled)?$"),
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
     cursor: int = cursor_q,
     limit: int = limit_q,
 ):
     return page(
         users_sql
-        + " from users u where strpos(lower(u.nickname),lower(:q))>0"
+        + user_stats
+        + " where (cast(u.id as text)=:q or strpos(lower(coalesce(u.nickname,'')),lower(:q))>0)"
         + (" and u.disabled=:disabled" if status else "")
-        + " order by u.created_at desc,u.id",
+        + (" order by u.created_at asc,u.id" if sort=="asc" else " order by u.created_at desc,u.id"),
         cursor,
         limit,
         q=q,
@@ -239,7 +244,7 @@ def users(
 def user(id: str):
     return one(
         users_sql
-        + ",p.ai_model_improvement_enabled consent from users u left join user_privacy_settings p on p.user_id=u.id where u.id=:id",
+        + ",stats.species_count,stats.longest,p.ai_model_improvement_enabled consent" + user_stats + " left join user_privacy_settings p on p.user_id=u.id where u.id=:id",
         id=id,
     )
 
@@ -252,12 +257,16 @@ image_object_name is not null as photo,bside_result_object_name is not null as b
 def catches(
     user_id: str = "",
     species_id: str = "",
+    q: str = Query("", max_length=64),
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
     start: date | None = Query(None, alias="from"),
     end: date | None = Query(None, alias="to"),
     cursor: int = cursor_q,
     limit: int = limit_q,
 ):
     sql = catch_sql
+    if q:
+        sql += " and (id=:q or user_id=:q or species_id=:q or strpos(lower(species_name),lower(:q))>0)"
     if user_id:
         sql += " and user_id=:uid"
     if species_id:
@@ -269,9 +278,10 @@ def catches(
     if end:
         sql += " and captured_at < cast(cast(:end as date)+1 as timestamp) at time zone 'Asia/Shanghai'"
     return page(
-        sql + " order by captured_at desc,id",
+        sql + (" order by captured_at asc,id" if sort=="asc" else " order by captured_at desc,id"),
         cursor,
         limit,
+        q=q,
         uid=user_id,
         sid=species_id,
         start=start,

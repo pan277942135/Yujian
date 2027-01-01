@@ -23,3 +23,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA r35 TO r35_lab;
 GRANT UPDATE(rev,live,draft) ON r35.asset TO r35_lab;
 GRANT INSERT ON r35.version,r35.event TO r35_lab;
 GRANT USAGE ON SEQUENCE r35.event_seq_seq TO r35_lab;
+CREATE TABLE IF NOT EXISTS r35.lab_identity (
+ id text PRIMARY KEY CHECK (id ~ '^u[0-9]+$'), disabled boolean NOT NULL DEFAULT false,
+ epoch bigint NOT NULL DEFAULT 0);
+GRANT SELECT, UPDATE(disabled,epoch) ON r35.lab_identity TO r35_lab;

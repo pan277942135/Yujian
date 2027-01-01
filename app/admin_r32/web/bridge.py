@@ -13,7 +13,7 @@ from webauthn.helpers import bytes_to_base64url
 
 PREFIX = "/admin/write/v1/"
 ACTIONS = ("upload", "publish", "restore")
-EXTRA = {"/admin/write/r35/" + k: "r35-" + k for k in ("upload","config","review","publish","restore")}
+EXTRA = {"/admin/write/r35/" + k: "r35-" + k for k in ("upload","config","review","publish","restore","account")}
 MAX = 10485760
 
 
@@ -142,7 +142,7 @@ def install(app, active, session):
     def options(req: Request):
         body = req.state.change
         action = body["action"]
-        require(action in ("publish", "restore","r35-publish","r35-restore"))
+        require(action in ("publish", "restore","r35-publish","r35-restore","r35-account"))
         e = entry(req)
         nonce = secrets.token_bytes(32)
         challenge = hashlib.sha256(nonce + canonical(action, body["body"])).digest()
@@ -166,7 +166,7 @@ def install(app, active, session):
         require(body["request_id"] == req.headers.get("idempotency-key"))
         e = await run_in_threadpool(entry, req)
         proof = None
-        if action in ("publish","restore","r35-publish","r35-restore"):
+        if action in ("publish","restore","r35-publish","r35-restore","r35-account"):
             step = e.pop("step", None)
             require(
                 step

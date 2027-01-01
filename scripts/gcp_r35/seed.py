@@ -50,11 +50,17 @@ with admin.begin() as connection:
     cur.execute("insert into users select 'u'||i,'测试'||i,false,now()-i*interval '1 day',null from generate_series(1,24)i")
     cur.execute("""insert into fish_catches select 'f'||i,'u'||(1+i%7),'bighead_carp','鳙鱼',i,0.5,
                 now()-i*interval '1 day','PENDING',null,null,case when i=30 then now() end from generate_series(1,30)i""")
+    cur.execute("insert into r35.lab_identity(id) select id from users")
+    cur.execute("alter table users rename to lab_user")
+    cur.execute("""create view users as select u.id,u.nickname,u.created_at,u.avatar_object_name,i.disabled
+                  from lab_user u join r35.lab_identity i using(id)""")
+    cur.execute("create view r35.visible_catch as select id from fish_catches where deleted_at is null")
+    cur.execute("grant select on r35.visible_catch to r35_lab")
     for kind,table in [('user','users'),('catch','fish_catches where deleted_at is null')]:
         cur.execute("select id from "+table)
         for (identifier,) in cur.fetchall():
             key=kind+'/'+identifier
-            cur.execute("insert into r35.asset(key,meta) values(%s,%s)",(key,json.dumps(dict(kind=kind))))
+            cur.execute("insert into r35.asset(key,meta) values(%s,%s)",(key,json.dumps(dict(kind=kind,authority='synthetic'))))
             cur.execute("insert into r35.version values(%s,0,null,%s)",(key,json.dumps(dict(note='',flag=False))))
 library35.engine=create_engine("postgresql+pg8000://r35_lab@127.0.0.1/yujian_r3")
 web.reader.db=lambda:admin

@@ -18,7 +18,9 @@ def execute(actor, action, body, raw):
 
         if action == 'r35-list':
             rows = query("""select a.*,v.details from r35.asset a join r35.version v
-                         on v.key=a.key and v.n=a.live order by a.key""")
+                         on v.key=a.key and v.n=a.live
+                         where a.meta->>'kind' <> 'catch' or exists (select from r35.visible_catch
+                         where 'catch/'||id=a.key) order by a.key""")
             return dict(items=[dict(r) for r in rows.mappings()])
         if action == 'r35-events':
             rows = query("""select key,actor,action,reason,before,after,rev,
@@ -26,7 +28,7 @@ def execute(actor, action, body, raw):
             return dict(items=[dict(r) for r in rows.mappings()])
         key = body['key']
         if action == 'r35-versions':
-            rows = query("select n,details from r35.version where key=:k order by n desc", k=key)
+            rows = query("select n,details from r35.version where key=:k and key not like 'user/%' and key not like 'catch/%' order by n desc", k=key)
             return dict(items=[dict(r) for r in rows.mappings()])
         if action == 'r35-media':
             content = query("select content from r35.version where key=:k and n=:n",
@@ -37,7 +39,7 @@ def execute(actor, action, body, raw):
                 out = io.BytesIO()
                 im.save(out, 'WEBP', quality=92)
                 return dict(image=base64.b64encode(out.getvalue()).decode())
-        check(action in ('r35-upload','r35-publish','r35-restore','r35-config','r35-review'),status=403)
+        check(action in ('r35-upload','r35-publish','r35-restore','r35-config','r35-review','r35-account'),status=403)
         request = str(uuid.UUID(body['request_id']))
         reason = body['reason'].strip()
         check(0 < len(reason) <= 150, '原因须为 1–150 字', 422)
@@ -71,7 +73,16 @@ def execute(actor, action, body, raw):
                   and .3 <= speed <= 2 and 0 <= tail <= 2, '参数越界',422)
             details = dict(speed=speed,tail=tail,dependency=current)
             live = rev
+        elif action == 'r35-account':
+            check(kind=='user' and row['meta'].get('authority')=='synthetic'
+                  and type(body['disabled']) is bool, status=403)
+            changed = query('''update r35.lab_identity set disabled=:d,epoch=epoch+1
+                            where 'user/'||id=:k and disabled<>:d returning epoch''',
+                            k=key,d=body['disabled']).first()
+            check(changed)
         elif action == 'r35-review':
+            if kind=='catch':
+                check(query("select id from r35.visible_catch where 'catch/'||id=:k", k=key).first(),status=404)
             check(kind in ('user','catch') and len(body['note']) <= 500 and type(body['flag']) is bool)
             details = dict(note=body['note'],flag=body['flag'] if kind=='catch' else False)
             live = rev

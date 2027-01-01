@@ -198,3 +198,33 @@ nav svg,.stat svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;st
 .stat strong{white-space:nowrap}
 @media(max-width:1150px){.stat{gap:8px}}
 @media(max-width:880px){nav svg{display:none}.stat{padding:10px 8px}.stat strong{font-size:19px}}
+h1{display:flex;align-items:center;justify-content:space-between}
+h1 button.main{font-size:14px;letter-spacing:0}
+form:not(:empty){padding:16px 0}
+form input{width:155px}
+#content>.scroll{margin:14px 0;background:white;border-radius:14px}
+#content>article{margin:12px 0}
+textarea{display:block;width:100%;margin:10px 0}
+.editor input[type=checkbox]{display:inline;width:auto}
+.mini{object-fit:contain;width:64px;height:48px}
+h1 button{font-size:14px;letter-spacing:0}
+.records small{display:block}
+.records .scroll{max-height:calc(100vh - 310px)}
+.records td{padding:16px}
+.records .mini{display:grid;place-items:center;border-radius:7px}
+.profile article{padding:0}
+.profile input{margin:6px}
+.profile .pair img{display:block;object-fit:contain;max-height:36vh}
+dialog.guideEditor{padding:0;width:min(1030px,96vw);max-height:94dvh}
+.guideEditor .head button{margin:0;padding:5px}
+.guideEditor .split{grid-template-columns:1.35fr 1fr;gap:0}
+.guideEditor .stage{color:white;min-height:65vh}
+.guideEditor .pad{max-height:76vh;overflow:auto}
+.guideEditor h3{margin:15px 0 7px}
+.guideEditor input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.guideEditor .drop{border:1px dashed #8bc4bb;color:var(--teal);background:#f4faf9;width:100%;padding:15px}
+.guideEditor [role=status]:empty{display:none}
+.todos p{padding:19px 0;border-top:1px solid var(--border)}
+.todos a{display:block}
+.todos a:after{content:'查看 →';float:right}
+@media(max-width:880px){.guideEditor .stage{min-height:37vh}.guideEditor .pad{max-height:none}h1 button{font-size:12px;padding:7px}.profile .pair{grid-template-columns:1fr}}
