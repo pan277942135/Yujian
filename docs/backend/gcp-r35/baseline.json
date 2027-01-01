@@ -1,0 +1,32 @@
+{
+  "repo": "pan277942135/Yujian",
+  "main": "b91774fbf13e2f3671d26d01068fed9a66823ce7",
+  "branch": "codex/admin-r35",
+  "git_blobs": {
+    "docs/reports/MAIN_CLOSURE_09/R021.md": "60b38c5c06e05c121eb8cc38eb1ad7dacbf0076f",
+    "app/admin_r33/writer.py": "976728ff163e982167791d78c4ddf5f68c2312a5",
+    "docs/reports/MAIN_CLOSURE_09/R015.md": "d24cfe4de6099db3660966619a614f8cd47a49ce",
+    "app/admin_r32/web/bridge.py": "47cc4a8f57d62877ada9e8c2a98e4dc6ca22614c",
+    "scripts/gcp_r33/Web.Dockerfile": "a46e155de8cec87de57c175cbe0702c75520a4f0",
+    "docs/backend/gcp-r33/OWNER.md": "27934ad75f7ad7eb9f655b9bc5f516dc5d013c80",
+    "scripts/gcp_r33/owner_test.sh": "e102ed16a99371ae496db28b8ae3f7fff9bcc367",
+    "app/admin_r33/core.py": "7906b6cec6b68658406103e93374d3741a371a46",
+    "scripts/gcp_r32/test.sh": "19c60af8cd9e21ce594397d472b0187011eb5e6a",
+    "app/admin_r32/web/main.py": "f9a336253663d15bc0f0bbbf8fad91b9bc659b5c",
+    "app/fish_knowledge/api.py": "c8306b00b109d647bef075234aaa49ddd55d51db",
+    "docs/reports/MAIN_CLOSURE_09/Slots.tsv": "8c6fa087d2c37fa682c5d48a162b8263f06c6c67",
+    "app/admin_r32/ui.js": "cb5f337e1edff2141d75af012e18f354ce9e0dcf",
+    "scripts/gcp_r33/test.sh": "eff65b48c6cb3b691d0454866097380b58020d3c",
+    "scripts/gcp_r33/build.sh": "873a8f8c508ab0626e9c53d04af3dde0a63ff2ce",
+    "app/admin_r32/style.css": "4a0d893ca0e7982b77eeb8b9584ea0a5ecf0be20",
+    "scripts/gcp_r33/write_build.sh": "70566ab9195cbb15ba05d7f01352b7c5bc5798c9",
+    "app/admin_r32/reader.py": "a6a983c2912c21e291e0d180aebf6df54384eca3",
+    "scripts/gcp_r33/write_release.py": "3b9be44af89b768c2e4c484bcf3ddee05a9f1119",
+    "scripts/gcp_r32/web/browser_check.py": "134cd11ef7d332d3bcd2684d2bdbeaed5caa5fa3",
+    "scripts/gcp_r33/fixture_write.py": "ebf390fe1c4c406814ee596145d9836a8876ebb6",
+    "docs/achievements/AC_DEV_01_02/API.md": "e189ec0cc3fd70bcde27a38b45fb51c354847718",
+    "scripts/gcp_r33/Writer.Dockerfile": "1448525ec71984c47c119e0e76d177a3b7679050",
+    "app/admin_r32/index.html": "75180de573726deaaf22e7bfa4d55227970ce831",
+    "app/admin_r32/web/session.js": "7ce44cd1f27ad33c79512090fea06ea1086bdb1b"
+  }
+}
