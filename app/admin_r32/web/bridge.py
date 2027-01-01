@@ -13,7 +13,10 @@ from webauthn.helpers import bytes_to_base64url
 
 PREFIX = "/admin/write/v1/"
 ACTIONS = ("upload", "publish", "restore")
-EXTRA = {"/admin/write/r35/" + k: "r35-" + k for k in ("upload","config","review","publish","restore","account")}
+EXTRA = {
+    "/admin/write/r35/" + k: "r35-" + k
+    for k in ("upload", "config", "review", "publish", "restore", "account")
+}
 MAX = 10485760
 
 
@@ -118,14 +121,24 @@ def install(app, active, session):
 
     @app.get("/admin/api/v1/r35/{kind}")
     def library(req: Request, kind: str, key: str = "", n: int = 0, size: int = 192):
-        require(kind in ("list","media","versions","events","reviews") and size in (192,640,1600),404)
+        require(
+            kind in ("list", "media", "versions", "events", "reviews")
+            and size in (192, 640, 1600),
+            404,
+        )
+        if kind == "media":
+            require(
+                os.environ.get("MEDIA_SUB")
+                and os.environ.get("MEDIA_SUB") == os.environ.get("OWNER_SUB")
+            )
         e = entry(req)
-        result = invoke("r35-"+kind,e,dict(key=key,n=n,size=size))
+        result = invoke("r35-" + kind, e, dict(key=key, n=n, size=size))
         if kind == "media":
             import base64
             from fastapi import Response
-            return Response(base64.b64decode(result["image"]),media_type="image/webp")
-        return dict(result,csrf=e["csrf"])
+
+            return Response(base64.b64decode(result["image"]), media_type="image/webp")
+        return dict(result, csrf=e["csrf"])
 
     @app.get("/admin/api/v1/asset-history/{sid}/{role}")
     def history(req: Request, sid: str, role: str):
@@ -142,7 +155,10 @@ def install(app, active, session):
     def options(req: Request):
         body = req.state.change
         action = body["action"]
-        require(action in ("publish", "restore","r35-publish","r35-restore","r35-account"))
+        require(
+            action
+            in ("publish", "restore", "r35-publish", "r35-restore", "r35-account")
+        )
         e = entry(req)
         nonce = secrets.token_bytes(32)
         challenge = hashlib.sha256(nonce + canonical(action, body["body"])).digest()
@@ -160,13 +176,19 @@ def install(app, active, session):
         )
 
     async def change(req: Request):
-        action = EXTRA.get(req.url.path,req.url.path[len(PREFIX) :])
+        action = EXTRA.get(req.url.path, req.url.path[len(PREFIX) :])
         data = req.state.change
-        body = data if action in ("upload","r35-upload") else data["body"]
+        body = data if action in ("upload", "r35-upload") else data["body"]
         require(body["request_id"] == req.headers.get("idempotency-key"))
         e = await run_in_threadpool(entry, req)
         proof = None
-        if action in ("publish","restore","r35-publish","r35-restore","r35-account"):
+        if action in (
+            "publish",
+            "restore",
+            "r35-publish",
+            "r35-restore",
+            "r35-account",
+        ):
             step = e.pop("step", None)
             require(
                 step
@@ -178,7 +200,7 @@ def install(app, active, session):
         return await run_in_threadpool(invoke, action, e, body, req.state.raw, proof)
 
     for path in EXTRA:
-        app.add_api_route(path,change,methods=["POST"])
+        app.add_api_route(path, change, methods=["POST"])
     for action in ACTIONS:
         app.add_api_route(PREFIX + action, change, methods=["POST"])
 

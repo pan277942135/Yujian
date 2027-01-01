@@ -199,7 +199,7 @@ nav svg,.stat svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;st
 @media(max-width:1150px){.stat{gap:8px}}
 @media(max-width:880px){nav svg{display:none}.stat{padding:10px 8px}.stat strong{font-size:19px}}
 h1{display:flex;align-items:center;justify-content:space-between}
-h1 button.main{font-size:14px;letter-spacing:0}
+div#tools button.main{font-size:14px;letter-spacing:0}
 form:not(:empty){padding:16px 0}
 form input{width:155px}
 #content>.scroll{margin:14px 0;background:white;border-radius:14px}
@@ -207,7 +207,7 @@ form input{width:155px}
 textarea{display:block;width:100%;margin:10px 0}
 .editor input[type=checkbox]{display:inline;width:auto}
 .mini{object-fit:contain;width:64px;height:48px}
-h1 button{font-size:14px;letter-spacing:0}
+div#tools button{font-size:14px;letter-spacing:0}
 .records small{display:block}
 .records .scroll{max-height:calc(100vh - 310px)}
 .records td{padding:16px}
@@ -227,7 +227,7 @@ dialog.guideEditor{padding:0;width:min(1030px,96vw);max-height:94dvh}
 .todos p{padding:19px 0;border-top:1px solid var(--border)}
 .todos a{display:block}
 .todos a:after{content:'查看 →';float:right}
-@media(max-width:880px){.guideEditor .stage{min-height:37vh}.guideEditor .pad{max-height:none}h1 button{font-size:12px;padding:7px}.profile .pair{grid-template-columns:1fr}}
+@media(max-width:880px){.guideEditor .stage{min-height:37vh}.guideEditor .pad{max-height:none}div#tools button{font-size:12px;padding:7px}.profile .pair{grid-template-columns:1fr}}
 .view .zoom{height:83vh;max-height:83vh;display:flex}
 .view .zoom img{width:auto;height:auto;flex:none;margin:auto}
 .view .zoom img[width]{width:attr(width px);height:attr(height px)}
@@ -248,3 +248,91 @@ dialog.assetEditor{padding:0;width:min(1030px,96vw)}
 .fishname small{white-space:nowrap}
 .reviewed canvas{max-height:37vh;object-fit:contain}
 @media(max-width:880px){.assetEditor .water{min-height:37vh}.assetEditor .pad{max-height:none}.placeholder{height:120px}.assetEditor .head{gap:4px;padding:12px}.assetEditor .head button{padding:4px}.assetEditor .head h2{max-width:44%}}
+.fishname small{display:block}
+button.main svg{stroke:currentColor;fill:none;stroke-width:1.8}
+@media(max-width:880px){#account{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header{font-size:12px}header button{padding:5px}aside .brand{font-size:16px}}
+header{height:61px;padding-block:10px}
+div#tools button.main{font-weight:400}
+.matrix td:first-child{max-width:152px}
+.matrix .fishname{white-space:normal}
+.matrix .fishname div{min-width:44px}
+.records{margin-top:21px}
+form.filters{margin-top:21px;border:1px solid var(--border);border-bottom:none;background:white;border-radius:14px 14px 0 0}
+form.filters + #content .records{margin:0;border-radius:0 0 14px 14px}
+.filters input,.filters select,.filters button{font-size:13px;padding:7px 11px}
+.filters input{width:130px;min-width:0}
+.filters button{margin-left:auto}
+.caught .stage{min-height:65vh;color:white}
+.caught .pad{max-height:75vh;overflow:auto}
+.caught .pair img{height:100px;cursor:pointer}
+.backEdit{display:none}
+.comparing .backEdit{display:inline-flex}
+.comparing .pad>*:not(.reviewed,.copy,[aria-label]){display:none}
+.comparing .stage{min-height:37vh;background:#edf3f5;color:#19343c}
+.comparing .stage img{height:37vh}
+.comparing .stage:before{content:'当前生效图';padding:10px;font-weight:600}
+.comparing .split{grid-template-columns:1fr 1fr;padding:18px;gap:12px}
+.comparing .reviewed{margin:0}
+.comparing .reviewed small{display:none}
+.comparing .pad{padding:0}
+.comparing .pad .copy{margin-bottom:6px}
+.comparing .reviewed canvas{object-fit:contain;height:37vh}
+.comparing .reviewed button:not(.main,.backEdit){display:none}
+@media(max-width:1150px){.matrix td:first-child{max-width:118px}.tabs{gap:0}.tabs .tab{padding-inline:8px}.bar{gap:6px}}
+@media(max-width:880px){
+ header{padding:8px 3%;gap:4px;height:auto;min-height:61px}
+ .stats .stat{padding:12px;gap:8px}
+ .stats .stat strong{font-size:21px}
+ .matrix td:first-child{max-width:76px}
+ .matrix .fishname{margin:auto;text-align:center}
+ .caught .stage{min-height:37vh}
+ .caught .pad{max-height:none}
+ .comparing .split{display:grid;align-items:start;padding:8px;gap:8px}
+ .comparing .stage{min-height:25vh}
+ .comparing .stage img,.comparing .reviewed canvas{height:25vh}
+ .comparing .reviewed{padding:6px}
+ .comparing .reviewed button{padding:7px}
+}
+.heading{gap:10px}
+.heading:has(#tools:empty) #tools{display:none}
+#tools button{font-size:14px;padding:9px 14px}
+#tools button.main{font-weight:400}
+@media(max-width:880px){
+ .heading:has(.main) #clock{max-width:100%}
+ section:has(.matrix) .heading>div:first-child{width:100%}
+ #tools button{font-size:13px}
+}
+/* Reserve stable space for the gallery summary and two-column dialogs. */
+.panel:has(.gallery)>small.bar{display:block;padding-block:11px}
+.view .zoom{height:84vh}
+.guideEditor .head{min-height:63px}
+@media(min-width:881px){
+ .guideEditor:not(.comparing) .stage{min-height:min(76vh,max(564px,65vh))}
+ .assetEditor:has(.water) .split{height:min(75vh,488px)}
+ .assetEditor:has(.water) .pad{max-height:100%}
+ .assetEditor:has(.water) .stage{min-height:0}
+ .assetEditor:has(.water) canvas{height:100%;object-fit:contain}
+ .assetEditor .head{padding-block:12px}
+ .caught .stage{min-height:min(75vh,max(508px,65vh))}
+ .panel:has(.matrix) .bar{flex-wrap:nowrap;padding-block:13.5px}
+ .panel:has(.matrix) .bar input{min-width:118px;width:clamp(118px,14vw,210px)}
+ .panel:has(.matrix) .tabs{flex-shrink:1}
+ .panel:has(.matrix) .tabs button{flex:none}
+}
+@media(max-width:880px){
+ .heading{gap:12px}
+ aside{height:54px}
+ .panel:has(.matrix)>.bar{gap:8px}
+ .panel:has(.gallery)>small.bar{padding-block:18px}
+ .panel:has(.gallery) .bar input[type=text],.panel:has(.gallery) .bar input:not([type]){width:145px}
+ dialog.guideEditor,dialog.assetEditor,dialog.profile,dialog.batch{width:100%;max-height:100dvh}
+ dialog.guideEditor:not(.comparing),dialog.assetEditor:has(.water),dialog.caught{height:100dvh}
+ .assetEditor .water{min-height:0}
+ .assetEditor .water canvas{height:36.4vh;object-fit:contain}
+ .guideEditor .head{min-height:61px}
+}
+.records .filters{margin:0;border:0;border-radius:0}
+.records:has(.filters) .scroll{max-height:calc(100vh - 380px);min-height:min(52vh,480px)}
+.todos p{margin:0;padding:14px 0}
+.todos h2{padding:0 0 10px}
+@media(max-width:880px){.records:has(.filters) .scroll{max-height:60vh}.records .filters{padding-block:11px}.records td{padding:12px 10px}}

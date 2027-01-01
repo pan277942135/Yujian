@@ -219,7 +219,11 @@ class Slot:
                 item = r["media"]
             else:
                 item = r.get("before")
-                if not item or item["obj"] == current["obj"]:
+                if (
+                    not item
+                    or item["obj"] == current["obj"]
+                    or str(item.get("version")) == "211"
+                ):
                     continue
                 kind = "restore"
             entries.append(
@@ -472,8 +476,15 @@ class Slot:
         if action == "upload":
             records = self.events()
             used = {r["target"] for r in records if r["action"] == "publish"}
-            check(not any(r["action"] == "upload" and r["expected"] == body["expected"]
-                          and r["id"] not in used for r in records), "已有草稿，请重新核对")
+            check(
+                not any(
+                    r["action"] == "upload"
+                    and r["expected"] == body["expected"]
+                    and r["id"] not in used
+                    for r in records
+                ),
+                "已有草稿，请重新核对",
+            )
             event["media"] = self.save(raw, body["mime"])
         else:
             records = self.events()
@@ -482,7 +493,11 @@ class Slot:
             restore = action == "restore"
             if restore:
                 media = selected.get("before")
-                check(media and media["obj"] != current["obj"])
+                check(
+                    media
+                    and media["obj"] != current["obj"]
+                    and str(media.get("version")) != "211"
+                )
             else:
                 check(
                     selected["action"] == "upload"
@@ -507,8 +522,10 @@ class Slot:
 def execute(engine, bucket, actor, action, body, raw=b""):
     if action == "journal":
         with engine.begin() as db:
-            rows = db.execute(text("""select slot,payload,result from r33.events e
-                left join r33.readback b on b.id=e.id order by seq desc"""))
+            rows = db.execute(
+                text("""select slot,payload,result from r33.events e
+                left join r33.readback b on b.id=e.id order by seq desc""")
+            )
             items = []
             used = set()
             advanced = set()
@@ -518,12 +535,21 @@ def execute(engine, bucket, actor, action, body, raw=b""):
                     used.add(r["target"])
                 if r["action"] != "upload":
                     advanced.add(slot)
-                items.append(dict(key=slot, actor=sha(r["actor"].encode())[:10],
-                    action=r["action"], reason=r["reason"], time=r["time"],
-                    before=(r.get("prior") or {}).get("version"),
-                    after=(r.get("after") or {}).get("version"),
-                    pending=slot not in advanced and r["action"] == "upload" and r["id"] not in used,
-                    result=result))
+                items.append(
+                    dict(
+                        key=slot,
+                        actor=sha(r["actor"].encode())[:10],
+                        action=r["action"],
+                        reason=r["reason"],
+                        time=r["time"],
+                        before=(r.get("prior") or {}).get("version"),
+                        after=(r.get("after") or {}).get("version"),
+                        pending=slot not in advanced
+                        and r["action"] == "upload"
+                        and r["id"] not in used,
+                        result=result,
+                    )
+                )
             return dict(items=items)
     args = bucket, body["species_id"], body["role"]
     with engine.begin() as db:

@@ -1,4 +1,6 @@
     import sys
+    sys.path.insert(0,"scripts/gcp_r35")
+    from geometry import capture
     out, media = sys.argv[1:3]
     p.set_default_timeout(14000)
     p.on('response',lambda r:print('status',r.status,r.url.split('/admin/')[-1]) if r.status>=400 else None)
@@ -8,6 +10,7 @@
         for w,h in ([(start['width'],start['height'])] if name=='matrix' else [(1440,930),(1024,768),(390,844)]):
             p.set_viewport_size(dict(width=w,height=h))
             p.wait_for_timeout(300)
+            capture(p,f"{out}/{w}-{name}.png")
             p.screenshot(path=f'{out}/{w}-{name}.png')
         p.set_viewport_size(start)
     for width,height in [(1440,930),(1024,768),(390,844)]:
@@ -15,6 +18,17 @@
         snap('matrix')
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     p.set_viewport_size(dict(width=1440,height=930))
+    search=p.get_by_placeholder('鱼种 / 拼音')
+    for token in ['鳙鱼','胖头鱼','pang tou yu','bighead_carp']:
+        search.fill(token)
+        assert p.locator('.thumb:not(.dim)').count()==6
+    p.locator('[title=位置]').select_option('ECO')
+    assert p.locator('.thumb:not(.dim)').count()==1
+    p.locator('[title=位置]').select_option('')
+    search.fill('no-such-fish')
+    assert p.locator('.thumb').count()==0
+    search.fill('')
+    assert p.locator('.thumb').count()==120
     p.get_by_text('缺原图',exact=True).click()
     assert p.locator('.matrix tr').count()==18
     p.get_by_text('全部',exact=True).click()
@@ -77,7 +91,13 @@
     with p.expect_download() as download:
         p.get_by_text('导出当前页 CSV',exact=False).click()
     import csv
-    assert len(list(csv.reader(open(download.value.path(),encoding='utf-8-sig'))))==21
+    exported=list(csv.reader(open(download.value.path(),encoding='utf-8-sig')))
+    assert len(exported)==21 and exported[2][0]=="'=••"
+    p.get_by_text('下一页',exact=True).click()
+    p.get_by_text('上一页',exact=True).wait_for()
+    assert p.locator('table tr').count()==5
+    p.get_by_text('上一页',exact=True).click()
+    p.get_by_text('下一页',exact=True).wait_for()
     p.locator('table a').first.click()
     p.get_by_placeholder('内部备注').fill('合成用户备注')
     p.get_by_placeholder('操作原因').fill('测试')
@@ -91,9 +111,13 @@
         p.get_by_placeholder('操作原因').fill('测试')
         p.get_by_text(label,exact=True).click()
         p.get_by_text(expected,exact=True).wait_for()
-    p.get_by_text('关联鱼获').click()
+    p.get_by_role('link',name='关联鱼获',exact=True).click()
     p.locator('table tr').nth(1).wait_for()
     snap('catches')
+    with p.expect_download() as download:
+        p.get_by_text('导出当前页 CSV',exact=False).click()
+    exported=list(csv.reader(open(download.value.path(),encoding='utf-8-sig')))
+    assert len(exported)==5 and exported[1][0]=="'=合成,\"甲\"\n第二行" and all(len(x)==7 for x in exported)
     p.locator('table a').first.click()
     p.locator('input[type=checkbox]').check()
     p.get_by_placeholder('操作原因').fill('合成复核')
@@ -110,8 +134,19 @@
     p.get_by_text('待办事项').wait_for()
     snap('overview')
     nav('species')
+    def pointers():
+        return p.evaluate("""async()=>Object.fromEntries((await (await fetch('api/v1/slots')).json()).items.map(r=>[r.id+'/'+r.role,[r.ref,r.reference,r.generation]]))""")
+    before=pointers()
     p.get_by_text('批量选图').click()
-    p.locator('input[title=平铺文件]').set_input_files([dict(name=n,mimeType='image/png',buffer=upload) for n in ('bighead_carp__COVER_HERO.png','bad.png')])
+    picker=p.locator('input[title=平铺文件]')
+    def batch_files(names):
+        picker.set_input_files([dict(name=n,mimeType='image/png',buffer=upload) for n in names])
+    batch_files(['bighead_carp__ECO.png','bighead_carp__03_ecology.png'])
+    assert p.locator('dialog article').filter(has_text='重复目标').count()==2
+    batch_files(['bad.png']*121)
+    assert p.locator('dialog article').filter(has_text='超过 120').count()==121
+
+    p.locator('input[title=平铺文件]').set_input_files([dict(name=n,mimeType='image/png',buffer=upload) for n in ('crucian_carp__HERO.png','bad.png')])
     p.get_by_text('跳过',exact=False).first.wait_for()
     snap('batch')
     p.locator('dialog input[type=checkbox]').first.check()
@@ -120,15 +155,35 @@
     p.get_by_text('成功 · 草稿已保存').wait_for()
     p.keyboard.press('Escape')
     p.reload()
+    assert pointers()==before
     p.get_by_text('有草稿',exact=True).click()
     p.locator('.thumb:not(.dim)').first.click()
     p.get_by_text('核对图片',exact=True).first.click()
     p.locator('.editor article canvas').first.wait_for()
     snap('compare')
+    p.get_by_label('操作原因',exact=True).fill('隔离发布')
+    p.get_by_text('确认发布',exact=True).first.click()
+    p.get_by_text('已生效',exact=False).wait_for()
     p.keyboard.press('Escape')
+    p.goto(origin+'/admin/#assets?kind=guide&species=crucian_carp')
+    p.locator('.tile').filter(has_text='鱼种名片').first.click()
+    p.get_by_label('操作原因',exact=True).fill('隔离回退')
+    p.get_by_text('核对图片',exact=True).first.click()
+    p.get_by_text('回退至此版本',exact=True).first.click()
+    p.get_by_text('已生效',exact=False).wait_for()
+    p.keyboard.press('Escape')
+    p.goto(origin+'/admin/#species')
+    p.locator('.thumb').first.wait_for()
+    assert pointers()==before
+    print('Same slot matrix -> batch -> publish -> library -> restore, all six roles and other species unchanged',flush=True)
+
     nav('events')
     p.locator('table tr').nth(1).wait_for()
     snap('events')
+    p.get_by_placeholder('搜索对象 / 原因').fill('隔离回退')
+    assert p.locator('table tr').count()==2
+    p.locator('input[type=checkbox]').check()
+    assert p.locator('table tr').count()==1
     print('Reviews, account, CSV, batch and journal passed',flush=True)
     if '--hold' in sys.argv:
         p.pause()

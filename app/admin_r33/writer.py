@@ -48,7 +48,13 @@ def verify(data, registry):
         "登录已撤销",
         403,
     )
-    if data["action"] in ("publish", "restore", "r35-publish", "r35-restore","r35-account"):
+    if data["action"] in (
+        "publish",
+        "restore",
+        "r35-publish",
+        "r35-restore",
+        "r35-account",
+    ):
         proof = data["proof"]
         challenge = hashlib.sha256(
             bytes.fromhex(proof["nonce"])
@@ -100,7 +106,10 @@ def process(payload, token, signature):
     try:
         if data["action"].startswith("r35-"):
             import library35
-            return library35.execute("owner:" + os.environ["SUBJECT"], data["action"], data["body"], raw)
+
+            return library35.execute(
+                "owner:" + os.environ["SUBJECT"], data["action"], data["body"], raw
+            )
         return execute(
             db,
             bucket,
