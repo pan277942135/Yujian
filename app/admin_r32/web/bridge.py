@@ -13,6 +13,7 @@ from webauthn.helpers import bytes_to_base64url
 
 PREFIX = "/admin/write/v1/"
 ACTIONS = ("upload", "publish", "restore")
+EXTRA = {"/admin/write/r35/" + k: "r35-" + k for k in ("upload","config","review","publish","restore")}
 MAX = 10485760
 
 
@@ -111,6 +112,21 @@ def install(app, active, session):
         e.setdefault("csrf", secrets.token_urlsafe(32))
         return e
 
+    @app.get("/admin/api/v1/r35/journal")
+    def journal(req: Request):
+        return invoke("journal", entry(req), {})
+
+    @app.get("/admin/api/v1/r35/{kind}")
+    def library(req: Request, kind: str, key: str = "", n: int = 0, size: int = 192):
+        require(kind in ("list","media","versions","events") and size in (192,640,1600),404)
+        e = entry(req)
+        result = invoke("r35-"+kind,e,dict(key=key,n=n,size=size))
+        if kind == "media":
+            import base64
+            from fastapi import Response
+            return Response(base64.b64decode(result["image"]),media_type="image/webp")
+        return dict(result,csrf=e["csrf"])
+
     @app.get("/admin/api/v1/asset-history/{sid}/{role}")
     def history(req: Request, sid: str, role: str):
         e = entry(req)
@@ -126,7 +142,7 @@ def install(app, active, session):
     def options(req: Request):
         body = req.state.change
         action = body["action"]
-        require(action in ("publish", "restore"))
+        require(action in ("publish", "restore","r35-publish","r35-restore"))
         e = entry(req)
         nonce = secrets.token_bytes(32)
         challenge = hashlib.sha256(nonce + canonical(action, body["body"])).digest()
@@ -144,13 +160,13 @@ def install(app, active, session):
         )
 
     async def change(req: Request):
-        action = req.url.path[len(PREFIX) :]
+        action = EXTRA.get(req.url.path,req.url.path[len(PREFIX) :])
         data = req.state.change
-        body = data if action == "upload" else data["body"]
+        body = data if action in ("upload","r35-upload") else data["body"]
         require(body["request_id"] == req.headers.get("idempotency-key"))
         e = await run_in_threadpool(entry, req)
         proof = None
-        if action != "upload":
+        if action in ("publish","restore","r35-publish","r35-restore"):
             step = e.pop("step", None)
             require(
                 step
@@ -161,6 +177,8 @@ def install(app, active, session):
             proof = dict(nonce=step[1].hex(), credential=data["credential"])
         return await run_in_threadpool(invoke, action, e, body, req.state.raw, proof)
 
+    for path in EXTRA:
+        app.add_api_route(path,change,methods=["POST"])
     for action in ACTIONS:
         app.add_api_route(PREFIX + action, change, methods=["POST"])
 
@@ -172,7 +190,7 @@ def canonical(action, body):
 async def accept(req, active):
     path = req.url.path
     require(
-        path in [PREFIX + a for a in ACTIONS] + ["/auth/write-options"]
+        path in [PREFIX + a for a in ACTIONS] + list(EXTRA) + ["/auth/write-options"]
         and not req.url.query,
         404,
     )
@@ -196,7 +214,7 @@ async def accept(req, active):
     )
     e = await run_in_threadpool(active, req)
     require(e.get("csrf") and secrets.compare_digest(e["csrf"], req.headers["x-csrf"]))
-    upload = path == PREFIX + "upload"
+    upload = path in (PREFIX + "upload", "/admin/write/r35/upload")
     size = int(req.headers["content-length"])
     require(0 < size <= (MAX + 16384 if upload else 32768), 413)
     content = req.headers["content-type"]

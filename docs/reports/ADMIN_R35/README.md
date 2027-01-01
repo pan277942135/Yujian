@@ -6,3 +6,11 @@
 - 在仓库根使用 python3 -B docs/backend/gcp-r35/ 下的 prepare.py、extract.py 和 replay.py。校验 229 图，离线 Chromium 三尺寸各 15 场景回放通过。仅作参考。
 - bash scripts/gcp_r33/owner_test.sh 在回环 PG15 与合成桶完成虚拟通行密钥登录、上传、刷新、核对、发布、刷新、回退、刷新，返回 c1。浏览器请求在本地拦截。原 fixture 的媒体读取出现 KeyError，不能据此证明当前图可显示。
 - 首版矩阵使用授权 slots，IAM 保留旧列表。仍需补批量、记录、扩展资产、业务联调和对图。未执行云端变更。
+
+## M2
+
+- M1 af0fbba 的 gh run list 为空，NOT_TRIGGERED。
+- 本地预览命令为 bash scripts/gcp_r35/preview.sh，需 Docker、PG15 bookworm、指定 R33 read 本地镜像与 Python Playwright Chromium。仅回环 8395，浏览器拦截转送，虚拟密钥，退出关闭容器，私有临时目录保存截图。不要将测试装配部署到云端。
+- 新增 PG15 r35_lab 隔离库。迁移两次、停用、恢复顺序执行。原角色无新增授权。使用不可变 bytea 版本，不调用云桶，部署需另审存储成本及容量。生产未配置 engine，扩展操作默认拒绝。合成预览仅为 v0，禁止作为发布或回退目标。
+- 首轮浏览器确认 120 格、17 行缺原图、图片解码、缩放，20 鱼体和 90 徽章，动态参数 1.7 刷新保留。透明合成 PNG 分别对鱼体、徽章两次存草稿、通行密钥发布、刷新与回退通过。首轮修正品牌折行、导航与四卡图标。
+- bash scripts/gcp_r35/build.sh 固定本地基镜像，Web 和 Writer 文件逐一 sha256sum -c 通过。没有上传或运行生产镜像。首轮 Web 9b61994c0d82，Writer 62298e40d301。

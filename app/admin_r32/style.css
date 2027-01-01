@@ -188,3 +188,13 @@ dialog.editor{width:min(1050px,96vw);overflow:auto}
 .thumb canvas{height:100%;object-fit:cover}
 .stat[tabindex]{cursor:pointer}
 .tabs{max-width:100%}
+.brand span{white-space:nowrap}
+nav a,.stat{display:flex;align-items:center;gap:14px}
+nav svg,.stat svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.stat i{background:#e2f4ef;color:#09866e}
+.stat:nth-child(2) i{background:#fff1df;color:#ae620a}
+.stat:nth-child(3) i{background:#e8effe;color:#3366bc}
+.stat:nth-child(4) i{background:#edf2f4;color:#607d88}
+.stat strong{white-space:nowrap}
+@media(max-width:1150px){.stat{gap:8px}}
+@media(max-width:880px){nav svg{display:none}.stat{padding:10px 8px}.stat strong{font-size:19px}}

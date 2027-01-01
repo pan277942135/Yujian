@@ -48,7 +48,7 @@ def verify(data, registry):
         "登录已撤销",
         403,
     )
-    if data["action"] in ("publish", "restore"):
+    if data["action"] in ("publish", "restore", "r35-publish", "r35-restore"):
         proof = data["proof"]
         challenge = hashlib.sha256(
             bytes.fromhex(proof["nonce"])
@@ -98,6 +98,9 @@ def process(payload, token, signature):
         print("rejected", type(e).__name__)
         raise HTTPException(403, "身份或密钥验证未通过")
     try:
+        if data["action"].startswith("r35-"):
+            import library35
+            return library35.execute("owner:" + os.environ["SUBJECT"], data["action"], data["body"], raw)
         return execute(
             db,
             bucket,

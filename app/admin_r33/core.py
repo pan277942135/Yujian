@@ -493,6 +493,23 @@ class Slot:
 
 
 def execute(engine, bucket, actor, action, body, raw=b""):
+    if action == "journal":
+        with engine.begin() as db:
+            rows = db.execute(text("""select slot,payload,result from r33.events e
+                left join r33.readback b on b.id=e.id order by seq desc"""))
+            items = []
+            used = set()
+            for slot, payload, result in rows:
+                r = json.loads(payload)
+                if r["action"] == "publish":
+                    used.add(r["target"])
+                items.append(dict(key=slot, actor=sha(r["actor"].encode())[:10],
+                    action=r["action"], reason=r["reason"], time=r["time"],
+                    before=(r.get("prior") or {}).get("version"),
+                    after=(r.get("after") or {}).get("version"),
+                    pending=r["action"] == "upload" and r["id"] not in used,
+                    result=result))
+            return dict(items=items)
     args = bucket, body["species_id"], body["role"]
     with engine.begin() as db:
         slot = Slot(db, *args)
