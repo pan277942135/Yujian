@@ -187,7 +187,8 @@
     p.get_by_text('已生效',exact=False).wait_for()
     p.keyboard.press('Escape')
     p.locator('dialog.guideEditor').wait_for(state='detached')
-    p.locator('.thumb').first.wait_for()
+    p.locator('.matrix').first.wait_for()
+    assert p.locator('.thumb').count()==0
     p.goto(origin+'/admin/#assets?kind=guide&species=crucian_carp')
     p.locator('.tile').filter(has_text='鱼种名片').first.click()
     p.get_by_label('操作原因',exact=True).fill('隔离回退')

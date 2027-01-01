@@ -764,7 +764,11 @@
             canvas.dataset.src = 'api/v1/media/asset/' + encodeURIComponent(r.ref) + '?size=192'
           } else b.textContent = r.ref && !me.media ? '无媒体权限' : r.state
           if (r.draft || r.state === '旧链接冲突') el(b, 'span', r.draft ? '草稿' : '旧链异常')
-          b.onclick = () => openSlot(r, list)
+          b.dataset.slot = id + '/' + role
+          b.onclick = () => {
+            history.replaceState({...history.state, slot: b.dataset.slot}, '')
+            openSlot(r, list)
+          }
         }
       }
       if (!n) el(box, 'p', state === '有草稿' && !data.events ? '未获草稿读取权限' : '暂无匹配记录')
@@ -2036,13 +2040,17 @@
     scrollTo(0, state?.scroll || 0)
     if (!state) return
     $('.scroll')?.scrollTo(state.left || 0, state.box || 0)
+    if (state.slot) {
+      const thumb = Array.from(root.querySelectorAll('.thumb')).find(b => b.dataset.slot === state.slot)
+      if (thumb) return thumb.focus({preventScroll: true})
+    }
     Array.from(root.querySelectorAll('a')).find(a => a.getAttribute('href') === state.focus)?.focus({
       preventScroll: true
     })
   }
   async function render() {
     disposeImages()
-    const current = ++seq
+    const current = ++seq, requestedHash = location.hash
     thumbCache.clear()
     const [path, search] = (location.hash.slice(1) || 'species').split('?'), [type, id] = path.split('/'),
       q = new URLSearchParams(search)
@@ -2081,7 +2089,7 @@
         (id || type === 'catches') ? get('r35/reviews?key=' + encodeURIComponent(id ? (type ===
           'users' ? 'user/' : 'catch/') + id : '')).catch(() => null) : null
       ])
-      if (seq !== current) return
+      if (seq !== current || requestedHash !== location.hash) return
       me = identity;
       $('#account').textContent = me.account;
       $('#rev').textContent = me.revision
@@ -2106,7 +2114,7 @@
           .catch(() => null) : null, type === 'events' && writable() ? get('r35/events').catch(() =>
             null) : null
         ])
-        if (seq !== current) return
+        if (seq !== current || requestedHash !== location.hash) return
         if (type === 'assets') assetPage(slots, lib, q)
         else eventPage(slots, events, lib)
         return
@@ -2191,6 +2199,7 @@
       scroll: scrollY,
       box: $('.scroll')?.scrollTop,
       left: $('.scroll')?.scrollLeft,
+      slot: a.closest('.guideEditor') ? history.state?.slot : null,
       focus: a.getAttribute('href')
     }, '')
   })
