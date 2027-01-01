@@ -1,6 +1,6 @@
 """Legacy-only endpoints. The console guard runs before this router."""
 
-import hmac, json, os, re, sqlite3
+import hmac, json, os, re, sqlite3, time
 from collections import Counter
 from fastapi import APIRouter, Request, HTTPException, BackgroundTasks
 from fastapi.responses import Response, JSONResponse
@@ -154,6 +154,11 @@ def summary(db, actor, role, csrf):
     )
 
 
+def page_signature(actor, page, assignment):
+    msg = store.dump(["bulk", actor, page, assignment]).encode()
+    return hmac.digest(_configured_key().encode(), msg, "sha256").hex()
+
+
 def read(db, who, path, q):
     actor, role, csrf = who
     if path == "summary":
@@ -271,9 +276,18 @@ def read(db, who, path, q):
     start = int(q.get("offset", 0))
     limit = int(q.get("limit", 24))
     require(start >= 0 and 0 < limit <= 60, "分页范围无效")
-    return dict(
-        items=items[start : start + limit], total=len(items), offset=start, limit=limit
-    )
+    rows = items[start : start + limit]
+    if path == "instances" and limit <= 24:
+        page = (
+            str(int(time.time()))
+            + "."
+            + store.sha(store.dump([r["assignment_id"] for r in rows]).encode())
+        )
+        for row in rows:
+            row["page_token"] = (
+                page + "." + page_signature(actor, page, row["assignment_id"])
+            )
+    return dict(items=rows, total=len(items), offset=start, limit=limit)
 
 
 def write(db, who, path, b, key):
@@ -287,6 +301,30 @@ def write(db, who, path, b, key):
     else:
         require(role == "admin", "仅管理员", 403)
     if path == "bulk":
+        entries = b.get("items")
+        require(isinstance(entries, list) and 1 <= len(entries) <= 24, "批量范围无效")
+        pages, seen = set(), set()
+        for row in entries:
+            require(
+                isinstance(row, dict) and row.get("visible") is True,
+                "仅允许当前页可见项",
+            )
+            aid = row.get("assignment_id")
+            page, _, sig = str(row.get("page_token")).rpartition(".")
+            require(
+                isinstance(aid, str)
+                and aid not in seen
+                and re.fullmatch(r"[0-9]{10}\.[a-f0-9]{64}", page)
+                and 0 <= time.time() - int(page[:10]) <= 1800
+                and hmac.compare_digest(
+                    sig.encode(), page_signature(actor, page, aid).encode()
+                ),
+                "页面失效，请刷新",
+                409,
+            )
+            pages.add(page)
+            seen.add(aid)
+        require(len(pages) == 1, "不能跨页批审", 409)
         return tasks.bulk(db, actor, b, key)
     if path == "batches":
         return tasks.batch(db, actor, b)

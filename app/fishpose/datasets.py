@@ -19,6 +19,13 @@ def preflight(db, actor, b):
     )
     records = []
     issues = []
+    if db.execute(
+        """select 1 from fp_assignment a join fp_batch b on b.id=a.batch
+        where b.owner=? and b.mode='blind' and (?='' or b.id=?)
+        and not exists(select 1 from fp_case c where c.batch=b.id and c.instance=a.instance and c.state='adjudicated') limit 1""",
+        (actor, batch or "", batch or ""),
+    ).fetchone():
+        issues.append("双标未完成裁决")
     groups = set()
     for r in db.execute(
         QUERY

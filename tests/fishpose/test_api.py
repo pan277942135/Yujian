@@ -161,11 +161,28 @@ def test_bulk(client):
         pytest.skip("Requires Node")
     c = client
 
+    page = c.get(A + "/instances").json()["items"]
+
     def entry(n):
         r = item(c, n)
-        return dict(payload(r), assignment_id=r["assignment_id"])
+        return dict(
+            payload(r),
+            assignment_id=r["assignment_id"],
+            visible=True,
+            page_token=next(
+                i["page_token"]
+                for i in page
+                if i["assignment_id"] == r["assignment_id"]
+            ),
+        )
 
     rows = [entry(n) for n in (1, 2, 5, 6)]
+    post(
+        c,
+        "/bulk",
+        dict(items=[dict(rows[0], page_token=rows[1]["page_token"])]),
+        code=409,
+    )
     rows[1]["base_revision"] = 5
     post(c, "/bulk", dict(items=rows * 7), code=422)
     ans = post(c, "/bulk", dict(items=rows))

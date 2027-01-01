@@ -15,7 +15,7 @@ export function suggested(r) {
   })
 }
 export function initial(r) {
-  return suggested(r).map((p,i)=>copy(r.points?.[i] ?? (r.revision ? null : p)))
+  return suggested(r).map((p,i)=>copy(r.points?.[i] ?? (r.revision && r.status!=='pending' ? null : p)))
 }
 export function flip(points,head) {
   if (head) {
@@ -62,7 +62,18 @@ export async function loadMedia(r,full,signal) {
       warning='蒙版不可读，可手工定位'
     }
   }
-  return {photo,mask,warning,close(){photo.close(); mask?.close()}}
+  let tint
+  if (mask) {
+    tint=document.createElement('canvas')
+    tint.width=mask.width
+    tint.height=mask.height
+    const ink=tint.getContext('2d')
+    ink.drawImage(mask,0,0)
+    ink.globalCompositeOperation='source-in'
+    ink.fillStyle='#19e4cd'
+    ink.fillRect(0,0,tint.width,tint.height)
+  }
+  return {photo,mask,tint,warning,close(){photo.close(); mask?.close(); if (tint) tint.width=1}}
 }
 function surface(c,preview=false) {
   const W=c.clientWidth,H=c.clientHeight,d=Math.min(2,window.devicePixelRatio||1)
@@ -132,7 +143,7 @@ export function paint(canvas,r,media,points,options={}) {
   if (!cut && media.mask) {
     g.save()
     g.globalAlpha=.19
-    g.drawImage(media.mask,x,y,w,h)
+    g.drawImage(media.tint,x,y,w,h)
     g.restore()
   }
   function box(rect,active) {

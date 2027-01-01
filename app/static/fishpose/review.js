@@ -5,15 +5,24 @@ import {issues,openEditor,discardEditor,edited} from './editor.js'
 const filters=[['','全部'],['pending','待审'],['safe','可快审'],['attention','需细看'],['reviewed','已确认'],['hold','待定'],['excluded','排除'],['draft','草稿'],['failed','仅失败']]
 const PAGE=24
 const drafts=new Map(), selected=new Set(), rendered=new Map(), failures=new Map()
+let localOnly=false
 let rows=[], query, grid, samples, total, view, loading, undoId, offset, taskName, mode, quantity, taskOwner, openRow
 const countEl=(tag,id,cls,...text)=>Object.assign(h(tag,cls,...text),{id})
 const idOf=r=>r.assignment_id || r.id
-const getPoints=r=>drafts.get(idOf(r))?.points || initial(r)
+const removed=new Set(), failedWrites=new Map()
+function currentDraft(r) {
+  const d=drafts.get(idOf(r))
+  return d && d.stamp===JSON.stringify(version(r)) && !r.blind ? d : null
+}
+const getPoints=r=>currentDraft(r)?.points || initial(r)
+function nextOffset() {
+  return offset+rows.length-removed.size
+}
 const allowed=r=>['admin','reviewer'].includes(session.role) && r.safe && !r.blind && !r.stale && !drafts.has(idOf(r)) && r.prediction?.route==='TURN' && r.status==='pending'
 const locked=r=>session.role==='judge' || r.case_state || (r.blind && !['pending','draft','hold'].includes(r.status))
 const safeToSelect=r=>samples ? admin() && !r.blind && !r.revision : writable() && allowed(r) && rendered.get(idOf(r))?.media?.mask && !failures.has(idOf(r))
 function label(r) {
-  if (failures.has(idOf(r))) return '读取或提交失败'
+  if (failures.has(idOf(r)) || failedWrites.has(idOf(r))) return '读取或提交失败'
   if (drafts.has(idOf(r))) return '未保存'
   if (r.complete) return '六点完整'
   if (r.status!=='pending') return states[r.status]||r.status
@@ -24,7 +33,8 @@ function hints(r) {
   return [r.multi?'多鱼':'',r.edge?'触边':'',r.blind?'盲标':r.prediction?.why||'未计算',...(r.prediction?.risks||[]),r.reason].filter(Boolean).join(' · ')
 }
 function updateSelection() {
-  const eligible=rows.filter(safeToSelect)
+  for (const [id,entry] of rendered) entry.card.hidden=localOnly && !drafts.has(id)
+  const eligible=rows.filter(r=>!localOnly && safeToSelect(r))
   const ids=new Set(eligible.map(idOf))
   for (const id of selected) if (!ids.has(id)) selected.delete(id)
   const n=selected.size, all=$('selectAll')
@@ -52,7 +62,8 @@ function image(entry) {
 }
 function redraw(entry) {
   const r=entry.r,pts=getPoints(r),id=idOf(r),draft=drafts.has(id),done=r.complete || ['six_reviewed','direction_reviewed'].includes(r.status)
-  const canEdit=writable() && !locked(r)
+  const stale=draft && !currentDraft(r)
+  const canEdit=writable() && !locked(r) && !stale
   const ready=entry.media && !entry.media.warning
   entry.chip.textContent=label(r)
   entry.chip.className='chip '+(draft?'risk':done?'done':allowed(r)?'good':'risk')
@@ -62,7 +73,9 @@ function redraw(entry) {
   line.title=line.textContent
   const angle=r.blind?'仅看原图':orientation(r,pts).text
   info.append(div('info',h('b','',angle),line,small([r.split,r.prediction?.route,r.blind?'':r.prediction?.retention!=null?'保留 '+(100*r.prediction.retention).toFixed(1)+'%':'','已核 '+pts.filter(confirmed).length+'/9'].filter(Boolean).join(' · '))))
+  if (stale) info.append(div('inline-error','版本已变化，旧修正未应用，请先撤销修正'))
   if (entry.media?.warning) info.append(div('inline-error',entry.media.warning))
+  if (failedWrites.has(id)) info.append(div('inline-error',failedWrites.get(id)),button('重新核对',()=>{failedWrites.delete(id);redraw(entry)},'soft'))
   if (failures.has(id)) info.append(div('inline-error',failures.get(id)),button('重试读取',()=>read(entry),'soft'))
   const edit=()=>enter(r)
   if (samples) {
@@ -75,7 +88,7 @@ function redraw(entry) {
         button('微调',edit,'soft')),
       div('approvals',button(quick?'正确 · 通过三点':done?'已确认 · 查看':'逐点核对',quick?()=>single(entry,'submit'):edit,'grow '+(done?'soft':'main'),quick && !canEdit),
         button('待定',()=>single(entry,'hold'),'',!canEdit),button('排除',()=>single(entry,'excluded'),'',!canEdit)))
-    if (draft) info.append(div('ops note',button('撤销修正',()=>{drafts.delete(id);redraw(entry)},'bare'),button('存草稿',()=>single(entry,'save_draft'),'soft')))
+    if (draft) info.append(div('ops note',button('撤销修正',()=>{drafts.delete(id);redraw(entry)},'bare'),button('存草稿',()=>single(entry,'save_draft'),'soft',!canEdit)))
   }
   image(entry)
   updateSelection()
@@ -83,7 +96,7 @@ function redraw(entry) {
 function adjust(entry,head) {
   const points=copy(getPoints(entry.r))
   flip(points,head)
-  drafts.set(idOf(entry.r),{points,revision:entry.r.revision})
+  drafts.set(idOf(entry.r),{points,stamp:JSON.stringify(version(entry.r))})
   redraw(entry)
 }
 async function single(entry,action) {
@@ -99,7 +112,7 @@ async function single(entry,action) {
     progress()
     toast(states[item.status]||'已保存')
   } catch(err) {
-    failures.set(idOf(r),err.message)
+    failedWrites.set(idOf(r),err.message)
     redraw(entry)
     throw err
   }
@@ -109,8 +122,15 @@ function updated(item) {
   drafts.delete(id)
   selected.delete(id)
   failures.delete(id)
+  failedWrites.delete(id)
   if (!entry) return
   const old=entry.r
+  // Keep the cursor on the next unseen record when rows leave the current filter.
+  const filter=query.get('status')
+  if (query.get('sort')==='pending' && old.status==='pending' && item.status!=='pending') removed.add(id)
+  if (filter && (['safe','attention','reviewed'].includes(filter)
+    ? (filter==='safe'?!item.safe:filter==='attention'?item.safe:!['direction_reviewed','six_reviewed','adjudicated'].includes(item.status))
+    : old.status===filter && item.status!==filter)) removed.add(id)
   rows[rows.indexOf(old)]=item
   entry.r=item
   redraw(entry)
@@ -127,6 +147,8 @@ async function read(entry) {
     if (entry.controller!==c || !entry.card.isConnected) {data.close();return}
     failures.delete(idOf(entry.r))
     entry.media=data
+    if (entry.reselect && safeToSelect(entry.r)) selected.add(idOf(entry.r))
+    entry.reselect=false
   } catch(err) {
     if (entry.controller!==c || !entry.card.isConnected) return
     failures.set(idOf(entry.r),c.signal.aborted?'图像超时':err.message)
@@ -187,7 +209,7 @@ function url(r) {
 }
 function enter(r,replace=false) {
   openRow=r
-  const draft=drafts.get(idOf(r))
+  const draft=currentDraft(r)
   const row={...r,locked:locked(r) || samples}
   if (draft) {row.points=draft.points;row.revision=r.revision}
   if (!samples) {
@@ -205,7 +227,7 @@ function enter(r,replace=false) {
       const i=rows.findIndex(x=>idOf(x)===idOf(r))
       let next=rows[i+step]
       if (!next) {
-        const start=step>0?offset+PAGE:Math.max(0,offset-PAGE)
+        const start=step>0?nextOffset():Math.max(0,offset-PAGE)
         await load(start,false)
         next=step>0?rows[0]:rows.at(-1)
       }
@@ -244,6 +266,12 @@ async function load(start=0,changeURL=true) {
   offset=start
   query.set('offset',start)
   total=result.total
+  if (localOnly) {
+    localOnly=false
+    $('unsaved').classList.remove('dark')
+    notice('')
+  }
+  removed.clear()
   rows=result.items
   if (start && !rows.length && total) return load(Math.max(0,start-PAGE),changeURL)
   release()
@@ -254,12 +282,12 @@ async function load(start=0,changeURL=true) {
   $('page').replaceChildren(
     button('上一页',()=>load(Math.max(0,offset-PAGE)),'',!offset),
     small((total?offset+1:0)+' – '+(offset+rows.length)+' / '+total),
-    button('下一页',()=>load(offset+PAGE),'',offset+rows.length>=total))
+    button('下一页',()=>load(nextOffset()),'',offset+rows.length>=total))
   updateSelection()
   progress()
 }
 async function bulk(undo=false) {
-  const items=rows.filter(r=>selected.has(idOf(r)) && safeToSelect(r)).map(r=>({assignment_id:r.assignment_id,...version(r)}))
+  const items=rows.filter(r=>selected.has(idOf(r)) && safeToSelect(r)).map(r=>({assignment_id:r.assignment_id,page_token:r.page_token,visible:true,...version(r)}))
   if (!undo && (!items.length || !await ask('确认 '+items.length+' 条鱼的三个点？','仅确认方向，剩余点待补。请确认已逐张核对吻端、尾端与背侧。本页其余 '+(rows.length-items.length)+' 条不提交。'))) return
   const result=await request(undo?'/bulk/'+enc(undoId)+'/undo':'/bulk',undo?{}:{items})
   const bad=result.results.filter(v=>v.status!=='success')
@@ -269,20 +297,30 @@ async function bulk(undo=false) {
   for (const v of bad) {
     const row=rows.find(r=>r.assignment_id===v.id || r.id===v.id)
     if (!row) continue
-    selected.add(idOf(row))
-    failures.set(idOf(row),v.reason || v.status)
+    rendered.get(idOf(row)).reselect=true
+    failedWrites.set(idOf(row),v.reason || v.status)
+    redraw(rendered.get(idOf(row)))
   }
   notice((undo?'撤销':'批量提交')+'成功 '+(result.results.length-bad.length)+' 条'+(bad.length?'，未完成 '+bad.map(z=>z.id+' '+(z.reason||z.status)).join('、'):''))
 }
 async function createBatch() {
   const ids=rows.filter(r=>selected.has(idOf(r))).map(r=>r.id)
+  const reviewers=taskOwner.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)
+  if (reviewers.length || mode.value==='blind') {
+    if (reviewers.length!==(mode.value==='blind'?2:1) || new Set(reviewers.map(s=>s.toLowerCase())).size!==reviewers.length || reviewers.some(s=>!/^[a-zA-Z0-9_-]{1,40}$/.test(s))) {
+      taskOwner.focus()
+      return notice('快审指定一人或留空。盲标需两个不同账号，以逗号分隔，仅限 1–40 位字母、数字、下划线和短横线。')
+    }
+  }
   if (!taskName.value.trim()) {taskName.focus();return notice('请填写批次名称')}
   if (!await ask('创建 '+ids.length+' 条私有任务？','计划 '+quantity.value+' 条，本次仅纳入选中的实例。')) return
   const result=await request('/batches',{name:taskName.value.trim(),ids,mode:mode.value})
-  if (taskOwner.value.trim()) {
-    await request('/batches/'+enc(result.id)+'/assign',{reviewers:taskOwner.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)})
+  if (reviewers.length) {
+    try {await request('/batches/'+enc(result.id)+'/assign',{reviewers})}
+    catch (err) {return notice('批次已创建 '+result.id+'，分配未确认。'+err.message)}
   }
   await refresh()
+  await load(offset)
   notice('已创建 '+taskName.value+' · 接受 '+result.accepted+' · 跳过 '+(Array.isArray(result.skipped)?result.skipped.length:result.skipped))
   $('notice').append(' ',Object.assign(h('a','','进入批次'),{href:root+'/review?batch='+enc(result.id)}))
 }
@@ -318,6 +356,17 @@ export async function review(isSample,detail) {
     b.append(h('b','',key?session.counts[key]:session.counts.instances))
     tabs.append(b)
   }
+  if (!samples) {
+    const unsaved=button('本页未保存',()=>{
+      localOnly=!localOnly
+      unsaved.classList.toggle('dark',localOnly)
+      selected.clear()
+      updateSelection()
+      notice(localOnly && !rows.some(r=>drafts.has(idOf(r)))?'本页没有未保存修正':'')
+    })
+    unsaved.id='unsaved'
+    tabs.append(unsaved)
+  }
   const check=Object.assign(h('input'),{type:'checkbox',id:'selectAll'})
   check.onchange=()=>{
     selected.clear()
@@ -341,7 +390,8 @@ export async function review(isSample,detail) {
     quantity=Object.assign(h('input'),{type:'number',value:'20',min:1,max:24})
     quantity.setAttribute('aria-label','计划量')
     quantity.onchange=updateSelection
-    pane.prepend(div('flex fields',taskName,mode,taskOwner,quantity,countEl('small','gap')))
+    pane.prepend(div('flex fields',taskName,mode,taskOwner,quantity,countEl('small','gap')),
+      small('盲标仅验证隔离工作流。当前环境无真实审核身份，账号仅用于分配，无法切换身份或代签。'))
   } else pane.append(countEl('small','skip'))
   grid=countEl('div','cards','grid')
   const legend=div('flex legend')

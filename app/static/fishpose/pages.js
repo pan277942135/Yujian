@@ -176,11 +176,23 @@ async function inspect(r) {
   body.append(div('reasons',(r.diffs||[]).join('、')))
   const reason=Object.assign(h('input'),{placeholder:'裁决理由',maxLength:200})
   if (r.status==='disputed') body.append(reason)
+  const seen=new Set()
   for (const z of data.items) {
+    const latest=!seen.has(z.assignment_id)
+    seen.add(z.assignment_id)
     const points=z.points || z.data?.points || []
     const card=div('pane note',h('b','',z.actor+' · v'+z.revision+' · '+(states[z.status]||z.status)),div('meta',z.reason))
     if (points.length) card.append(table(['点位','位置','可见性'],points.map((p,i)=>[names[i],p?.v?Number(p.x).toFixed(4)+' / '+Number(p.y).toFixed(4):'—',p?['缺失','遮挡','可见'][p.v]:'未审'])))
-    if (r.status==='disputed' && z.assignment_id && ['admin','judge','adjudicator'].includes(session.role)) {
+    if (latest && points.length && r.thumb?.startsWith('/api/legacy/fishpose/media/')) {
+      const c=h('canvas','photo')
+      card.append(c)
+      const control=new AbortController()
+      $('sheet').addEventListener('close',()=>control.abort(),{once:true})
+      loadMedia({...r,blind:true},false,control.signal).then(media=>{
+        try { if (c.isConnected) paint(c,r,media,points) } finally {media.close()}
+      }).catch(e=>{if (!control.signal.aborted) card.append(div('inline-error',e.message))})
+    }
+    if (latest && r.status==='disputed' && z.assignment_id && ['admin','judge','adjudicator'].includes(session.role)) {
       card.append(button('采用此版本',async()=>{
         if (!reason.value.trim()) return reason.focus()
         if (!await ask('签署裁决？','确认已逐点核对两份原始记录和差异，采用当前版本。')) return
@@ -195,10 +207,11 @@ async function inspect(r) {
   }
   if (!data.items.length) body.append(small('暂无可见修订'))
 }
-export async function cases() {
+export async function cases(offset=0,selected='') {
   title('问题与裁决','逐项核查风险与独立双标差异。历史失败样本仅用于开发回归。')
-  const result=await request('/cases')
+  const result=await request('/cases?limit=60&offset='+offset)
   const filter=select('问题类型',[['','全部问题'],['disputed','需裁决'],['EDGE','触边或截尾'],['multi','多鱼'],['hold','待定'],['excluded','排除'],['stale','需重审'],...['头尾反','背腹反','分离错','眼斑','横漂','夹具','点位偏差']])
+  filter.value=selected
   const box=div('pane')
   $('main').append(box)
   function draw() {
@@ -206,7 +219,9 @@ export async function cases() {
       const key=filter.value
       return !key || key===r.status || (key==='EDGE' && r.edge) || (key==='multi' && r.multi) || [r.reason,r.scene,r.prediction?.why,...(r.prediction?.risks||[])].join(' ').includes(key)
     })
-    box.replaceChildren(div('flex fields',filter,small('共 '+rows.length+' 条')),rows.length?
+    box.replaceChildren(div('flex fields',filter,small('本页匹配 '+rows.length+' 条 · 问题总数 '+result.total),
+      button('上一页',()=>cases(Math.max(0,offset-60),filter.value),'',!offset),
+      button('下一页',()=>cases(offset+60,filter.value),'',offset+60>=result.total)),rows.length?
       table(['鱼种','场景','状态','原因','操作'],rows.map(r=>[
         r.species,r.scene,states[r.status]||r.status,r.reason||r.diffs?.join('、')||r.prediction?.why||'需细看',
         div('flex',editor(r),button('查看记录',()=>inspect(r),'soft'))])):small('暂无匹配问题'))

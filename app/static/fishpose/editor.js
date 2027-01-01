@@ -309,6 +309,12 @@ $('history').ontoggle=async()=>{
     if (e!==current) return
     $('log').replaceChildren(small(e.r.prediction ? 'R3.1 · '+e.r.prediction.route+' · '+e.r.prediction.why : '暂无预标'),
       ...items.map(z=>div('meta','v'+z.revision+' · '+z.actor+' · '+(states[z.status]||z.status)+' '+(z.reason||''))))
+    if (e.r.mask_thumb?.startsWith('/api/legacy/fishpose/media/') && e.r.mask_version>1) {
+      for (const version of [e.r.mask_version,e.r.mask_version-1]) {
+        const img=Object.assign(h('img'),{width:128,alt:'蒙版 v'+version,src:e.r.mask_thumb+'&version='+enc(version)})
+        $('log').append(div('flex note',small('蒙版 v'+version),img))
+      }
+    }
   } catch(err) {error(err)}
 }
 names.forEach((name,i)=>{
