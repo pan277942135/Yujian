@@ -398,7 +398,9 @@ decode_lock = threading.Lock()
 
 
 @app.get(api + "/media/{kind}/{id}")
-def media(kind: str, id: str):
+def media(kind: str, id: str, size: int = 640):
+    if size not in (192, 640, 1600):
+        raise HTTPException(400)
     if env.get("MEDIA_SUB") != env["OWNER_SUB"]:
         raise HTTPException(403)
     if kind not in media_sql or (
@@ -430,7 +432,7 @@ def media(kind: str, id: str):
             with Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as im:
                 if im.width * im.height > 16000000:
                     raise HTTPException(413)
-                im.thumbnail((640, 640))
+                im.thumbnail((size, size))
                 out = io.BytesIO()
                 ImageOps.exif_transpose(im).convert("RGB").save(out, "JPEG", quality=84)
                 return Response(out.getvalue(), media_type="image/jpeg")

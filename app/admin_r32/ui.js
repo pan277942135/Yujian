@@ -1,6 +1,28 @@
 'use strict'
 const $=s=>document.querySelector(s), root=$('#content'), form=$('form')
-const menu={overview:'概览',users:'用户',catches:'鱼获',species:'鱼鉴',gaps:'图片核查'}
+const menu={overview:'工作台',species:'鱼鉴管理',assets:'鱼种资产中心',events:'发布记录',users:'用户管理',catches:'鱼获管理',gaps:'图片核查'}
+const aliases={
+ "bighead_carp": "胖头鱼 花鲢 yong yu pang tou yu hua lian",
+ "black_carp": "螺蛳青 qing yu luo si qing",
+ "blunt_snout_bream": "武昌鱼 团头鲂 bian yu wu chang yu tuan tou fang",
+ "chinese_catfish": "鲇鱼 nian yu nian yu",
+ "common_carp": "li yu",
+ "crucian_carp": "鲫瓜子 ji yu ji gua zi",
+ "grass_carp": "草鲩 cao yu cao huan",
+ "largemouth_bass": "鲈鱼 大口黑鲈 jia zhou lu lu yu da kou hei lu",
+ "mandarin_fish": "桂鱼 gui yu gui yu",
+ "sharpbelly": "白条鱼 bai tiao bai tiao yu",
+ "silver_carp": "鲢鱼 bai lian lian yu",
+ "snakehead": "乌鳢 hei yu wu li",
+ "tilapia": "非洲鲫鱼 luo fei yu fei zhou ji yu",
+ "topmouth_culter": "翘嘴 qiao zui bo qiao zui",
+ "yellow_catfish": "黄颡鱼 嘎鱼 huang gu yu huang sang yu ga yu",
+ "mud_carp": "土鲮 鲮公 ling yu tu ling ling gong",
+ "chinese_hooksnout_carp": "马口 ma kou yu ma kou",
+ "yellowcheek": "黄颊鱼 水老虎 gan yu huang jia yu shui lao hu",
+ "yellowfin_culter": "黄尾 黄片 huang wei gu huang wei huang pian",
+ "redfin_culter": "赤眼鳟 红眼鱼 hong yan zun chi yan zun hong yan yu"
+}
 const names={users:'用户',catches:'有效鱼获',species:'在册鱼种',ready:'数据库就绪',active_slots:'生效槽位（含旧卡）',historical:'历史缺图清单',sampled_at:'采样时间',origin:'记录来源',nickname:'昵称',disabled:'已禁用',created_at:'创建时间',avatar:'头像',consent:'模型改进授权',user_id:'所属用户',species_id:'鱼种编号',species_name:'鱼种',length_cm:'长度 cm',weight_kg:'重量 kg',captured_at:'捕获时间',bside_status:'B 面状态',photo:'主图',bside:'B 面',name_cn:'中文名',reference:'对象指纹',active:'当前生效',refs:'引用数',state:'对象状态',version:'版本',asset_role:'槽位',status:'发布状态',visual_qa_result:'视觉审核',content_qa_result:'内容审核',id:'编号'}
 const labels={COVER_HERO:'封面',HERO:'主视觉',IDENTIFICATION:'识别',ECO:'生态',GEAR:'装备',SKILL:'技巧'}
 function el(parent,tag,text,attrs={}){
@@ -53,15 +75,149 @@ function filters(type,q){
  el(form,'button','查询')
  form.onsubmit=e=>{e.preventDefault();const p=new URLSearchParams();for(const [k,v] of new FormData(form))if(v)p.set(k,v);location.hash=type+'?'+p}
 }
-function editor(row){
+const roles=Object.keys(labels),titles=['列表封面','鱼种名片','辨识特征','生态习性','装备建议','作钓要点']
+const writable=()=>!!document.documentElement.dataset.writes
+function stats(entries){
+ const box=el(root,'div','',{className:'stats'})
+ for(const [name,value,go] of entries){
+   const a=el(box,'article','',{className:'stat'})
+   el(a,'small',name);el(a,'strong',value)
+   if(go){a.tabIndex=0;a.onclick=go;a.onkeydown=e=>{if(e.key==='Enter')go()}}
+ }
+}
+function zoom(src){
+ const d=el(document.body,'dialog','',{className:'editor'})
+ let scale=1
+ const minus=el(d,'button','－'),out=el(d,'b','100%'),plus=el(d,'button','＋')
+ el(d,'button','关闭').onclick=()=>d.close()
+ const img=el(el(d,'div','',{className:'zoom'}),'img','',{src,alt:'放大预览'})
+ function adjust(delta){
+   scale=Math.min(4,Math.max(.5,scale+delta))
+   out.textContent=scale*100+'%'
+   img.width=Math.round(img.parentElement.clientWidth*scale)
+ }
+ img.onload=()=>adjust(0)
+ minus.onclick=()=>adjust(-.5);plus.onclick=()=>adjust(.5)
+ d.onclose=()=>d.remove();d.showModal()
+}
+function openSlot(row,rows){
+ if(writable())return editor(row,rows)
+ const d=el(document.body,'dialog','',{className:'editor'})
+ el(d,'button','关闭').onclick=()=>d.close()
+ el(d,'h2',row.name_cn+' · '+titles[roles.indexOf(row.role)])
+ el(d,'p',row.state+' · 只读会话，编辑未开放')
+ if(row.ref&&me.media)el(el(d,'div','',{className:'stage'}),'img','',{src:'api/v1/media/asset/'+row.ref+'?size=1600'}).onclick=e=>zoom(e.target.src)
+ d.onclose=()=>d.remove();d.showModal()
+}
+let disposeImages=()=>{}
+function thumbnails(box){
+ disposeImages()
+ const queue=new Set(),jobs=new Map()
+ let stopped=false
+ function pump(){
+   while(!stopped&&queue.size&&jobs.size<4){
+     const img=queue.values().next().value
+     queue.delete(img)
+     const abort=new AbortController()
+     jobs.set(img,abort)
+     fetch(img.dataset.src,{signal:abort.signal,cache:'no-store'}).then(async r=>{
+       if(!r.ok)throw Error(r.status===403?'无权限':'图片不可读')
+       const bitmap=await createImageBitmap(await r.blob())
+       if(!abort.signal.aborted){
+         img.width=bitmap.width;img.height=bitmap.height
+         img.getContext('2d').drawImage(bitmap,0,0)
+         observer.unobserve(img)
+       }
+       bitmap.close()
+     }).catch(e=>{if(!abort.signal.aborted)img.replaceWith(e.message)}).finally(()=>{jobs.delete(img);pump()})
+   }
+ }
+ const observer=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting} of entries){
+     if(isIntersecting)queue.add(target)
+     else{queue.delete(target);jobs.get(target)?.abort()}
+   }
+   pump()
+ },{root:box})
+ box.querySelectorAll('canvas').forEach(img=>observer.observe(img))
+ disposeImages=()=>{stopped=true;observer.disconnect();jobs.forEach(a=>a.abort())}
+}
+function matrix(data,q){
+ const rows=data.items,groups=new Map()
+ for(const row of rows){
+   if(!groups.has(row.id))groups.set(row.id,new Map())
+   groups.get(row.id).set(row.role,row)
+ }
+ const count=f=>rows.filter(f).length
+ const missing=r=>['当前缺失','未绑定'].includes(r.state)
+ const tests={'全部':()=>true,'待补图':missing,'有草稿':r=>r.draft,'历史异常':r=>r.historical,'缺原图':r=>r.state==='当前缺失','旧链异常':r=>r.state==='旧链接冲突','绑定歧义':r=>r.state==='绑定冲突','未绑定':r=>r.state==='未绑定'}
+ let state=Object.hasOwn(tests,q.get('state'))?q.get('state'):'全部'
+ $('#clock').textContent=groups.size+' 个鱼种 · 每种 1 张封面、5 张知识卡　/　点击图片查看大图或替换'
+ stats([['对象存在',count(r=>['存在','旧链接冲突'].includes(r.state))+' / '+rows.length],['待补封面',count(r=>missing(r)&&r.role===roles[0]),()=>{slot.value=roles[0];choose('待补图')}],['鱼鉴草稿',data.events?count(r=>r.draft):'待核验',()=>choose('有草稿')],['历史异常待复核',data.historical.length,()=>location.hash='gaps']])
+ const panel=el(root,'div','',{className:'panel'}),bar=el(panel,'div','',{className:'row bar'})
+ const tabs=el(bar,'div','',{className:'tabs'})
+ for(const name in tests)el(tabs,'button',name).onclick=()=>choose(name)
+ const slot=el(bar,'select','',{title:'位置',className:'right'})
+ el(slot,'option','全部位置',{value:''})
+ roles.forEach((value,i)=>el(slot,'option',titles[i],{value}))
+ slot.value=q.get('role')||''
+ const search=el(bar,'input','',{placeholder:'鱼种 / 拼音',type:'search',value:q.get('q')||''})
+ const box=el(panel,'div','',{className:'scroll'}),foot=el(panel,'div','',{className:'bottom'})
+ function choose(name){
+   state=name
+   for(const tab of tabs.children)tab.className='tab'+(tab.textContent===state?' sel':'')
+   const params=new URLSearchParams({state,role:slot.value,q:search.value})
+   history.replaceState(history.state,'','#species?'+params)
+   box.replaceChildren()
+   const t=el(box,'table','',{className:'matrix'}),head=el(t,'tr')
+   for(const title of ['鱼种',...titles])el(head,'th',title)
+   let n=0,hits=0
+   const norm=s=>s.toLowerCase().replaceAll(/\s/g,'')
+   for(const [id,map] of groups){
+     const list=Array.from(map.values()),name=list[0].name_cn
+     if(!norm([id,name,aliases[id]||''].join(' ')).includes(norm(search.value)))continue
+     const match=list.filter(r=>(!slot.value||r.role===slot.value)&&tests[state](r))
+     if(!match.length)continue
+     hits+=match.length;n++
+     const tr=el(t,'tr'),a=link(el(tr,'td'),name,'assets?species='+encodeURIComponent(id))
+     el(a,'small','　'+list.filter(r=>r.ref).length+' / 6 ›')
+     for(const role of roles){
+       const r=map.get(role),td=el(tr,'td')
+       if(!r){td.textContent='待核验';continue}
+       const b=el(td,'button','',{className:match.includes(r)?'thumb':'thumb dim',title:name+' · '+role+' · '+r.state})
+       b.setAttribute('aria-label',b.title)
+       if(r.ref&&me.media&&r.state!=='当前缺失')el(b,'canvas').dataset.src='api/v1/media/asset/'+encodeURIComponent(r.ref)+'?size=192'
+       else b.textContent=r.ref&&!me.media?'无媒体权限':r.state
+       if(r.draft||r.state==='旧链接冲突')el(b,'span',r.draft?'草稿':'旧链异常')
+       b.onclick=()=>openSlot(r,list)
+     }
+   }
+   if(!n)el(box,'p',state==='有草稿'&&!data.events?'未获草稿读取权限':'暂无匹配记录')
+   foot.textContent=n+' 个鱼种 · '+hits+' 个匹配槽位 · 移动网关及实机待核验　'
+   link(foot,'历史清单与预检','gaps')
+   thumbnails(box)
+ }
+ search.oninput=slot.onchange=()=>choose(state)
+ choose(state)
+}
+
+function editor(row,rows=[row]){
  const dialog=el(document.body,'dialog','',{className:'editor'})
  const close=el(dialog,'button','关闭')
- close.onclick=()=>dialog.close()
+ const canLeave=()=>!busy&&(!dialog.querySelector('input[type=file]')?.files.length||confirm('放弃未保存的候选图？'))
+ close.onclick=()=>{if(canLeave())dialog.close()}
+ dialog.oncancel=e=>{if(!canLeave())e.preventDefault()}
+ for(const [label,delta] of [['上一张',-1],['下一张',1]]){
+   const next=rows.find(x=>x.role===roles[(roles.indexOf(row.role)+delta+6)%6])
+   if(next)el(dialog,'button',label).onclick=()=>{if(canLeave()){dialog.close();editor(next,rows)}}
+ }
  dialog.onclose=()=>dialog.remove()
  el(dialog,'h2',row.name_cn+' · '+labels[row.role])
  const status=el(dialog,'p','加载中…')
  status.setAttribute('role','status')
- const area=el(dialog,'div')
+ const split=el(dialog,'div','',{className:'split'})
+ const stage=el(split,'div','',{className:'stage light'})
+ const area=el(split,'div')
  const url='asset-history/'+encodeURIComponent(row.id)+'/'+row.role
  let busy=false
  dialog.showModal()
@@ -71,7 +227,13 @@ function editor(row){
    area.replaceChildren()
    status.textContent=message
    el(area,'p','当前版本 '+(data.current||'未绑定'))
-   if(data.current)image(area,'asset',String(data.current))
+   stage.replaceChildren()
+   if(data.current&&me.media){
+     const img=el(stage,'img','',{src:'api/v1/media/asset/'+data.current+'?size=1600',alt:'当前生效图'})
+     img.onclick=()=>zoom(img.src)
+     img.onerror=()=>img.replaceWith('当前原图不可读，无法保证回退')
+   }else stage.textContent=data.current?'无媒体权限':'未绑定，暂无可恢复原图'
+   el(area,'small',row.role+' · '+row.state+' · '+(row.reference||'待核验'))
    if(data.title)el(area,'strong',data.title)
    if(data.description)el(area,'p',data.description)
    const reason=el(area,'input','',{placeholder:'填写操作原因（必填）',maxLength:150})
@@ -133,7 +295,8 @@ function editor(row){
        const result=await send('/admin/write/v1/'+action,payload,key)
        const message=result.state==='DRAFT'?'已保存草稿，尚未发布':result.state==='ACTIVE'?'已生效，版本与图片回读通过。手机显示待核验。':'已提交，回读异常。请停止操作并核对版本。'
        await refresh(message)
-       if(result.state==='ACTIVE')render()
+       if(result.state==='FAILED_AFTER_COMMIT')area.inert=true
+       render()
      }catch(e){alertError(e)}finally{busy=false}
    }
    el(area,'button','上传并保存草稿').onclick=()=>act('upload')
@@ -246,18 +409,29 @@ function preflight({items:rows,historical},id){
 }
 
 async function render(){
+ disposeImages()
  const current=++seq
- const [path,search]=(location.hash.slice(1)||'overview').split('?'),[type,id]=path.split('/'),q=new URLSearchParams(search)
+ const [path,search]=(location.hash.slice(1)||'species').split('?'),[type,id]=path.split('/'),q=new URLSearchParams(search)
  if(!Object.hasOwn(menu,type)||!/^\w+(\/[\w.-]+)?$/.test(path)||id==='..'||id==='.')return location.replace('#overview')
  $('nav').replaceChildren();form.replaceChildren();root.textContent='加载中…'
- for(const [k,t] of Object.entries(menu))if(link($('nav'),t,k)&&k===type)$('nav').lastChild.setAttribute('aria-current','page')
+ for(const [k,t] of Object.entries(menu)){
+   if(k==='gaps')continue
+   const group={overview:'运营概览',species:'内容管理',users:'业务数据'}[k]
+   if(group)el($('nav'),'small',group)
+   const a=link($('nav'),t,k)
+   if(k===type||type==='gaps'&&k==='species')a.setAttribute('aria-current','page')
+ }
+ $('#crumb').textContent='渔见管理后台　 /　 '+menu[type]
  $('h1').textContent=menu[type]+(id?'详情':'')
  filters(type,q)
  try{
- const [identity,data]=await Promise.all([get('me'),get(path+'?'+q)])
+ const matrixMode=type==='species'&&!id&&document.documentElement.dataset.preflight
+ const [identity,data]=await Promise.all([get('me'),matrixMode?get('slots'):['assets','events'].includes(type)?Promise.resolve(null):get(path+'?'+q)])
  if(seq!==current)return
  me=identity;$('#account').textContent=me.account;$('#rev').textContent=me.revision
  $('#clock').textContent='北京时间 · '+date(Date.now());root.replaceChildren()
+ if(matrixMode){matrix(data,q);return}
+ if(type==='assets'||type==='events'){el(root,'p','当前环境未配置资产与审计读取权限');return}
  if(type==='overview'){cards(data);el(root,'p','生效槽位按版本绑定及旧卡回退统计。实际可读性请查看图片核查。')}
  else if(id){
  el(root,'button','返回列表').onclick=()=>{if(history.state?.prior)history.back();else location.hash=type}

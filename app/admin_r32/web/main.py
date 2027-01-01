@@ -285,6 +285,8 @@ def slot_inventory(species: str = ""):
 
     with ThreadPoolExecutor(4) as pool:
         items = list(pool.map(describe, rows))
+    for item in items:
+        item['historical'] = item.get('reference') in {k[:12] for k in reader.history()}
     current = {item.get("reference") for item in items}
     historical = [key[:12] for key in reader.history() if key[:12] not in current] if not species else []
     return dict(items=items, historical=historical)
