@@ -18,9 +18,9 @@ P06,多鱼交叠和蒙版修正,独立实例无串标且旧版保留,PASS,同帧
 P07,缺模型分离失败与手工辅助,有降级与明确原因且单独统计,PASS,缺模型拒绝推断，合成手工模式,PASS,ENGINE.md + tests/fishpose
 P08,暂停续跑过期回包重复作业,不覆盖新目标和人工结果,PASS,合成暂停恢复取消与版本过期失败重试，未测真实异步推理,PASS,tests/fishpose/test_api.py
 R01,当前页安全项批量确认与撤销,仅三点有效且跳过项可见,PASS,加同页签名，合成部分失败与撤销复测,PASS,ROUNDS.md + test_api.py + browser.py
-R02,快捷键拖动放大撤销与下一张,键鼠触屏均可用且无误提交,NOT_RUN,已测键盘和窄屏，触屏拖动组合未跑全,NOT_RUN,ROUNDS.md + test_api.py + browser.py
+R02,快捷键拖动放大撤销与下一张,键鼠触屏均可用且无误提交,PASS,修复撤销后失焦，Chromium 模拟触控三档拖动与 H B 微移复测,PASS,ROUNDS.md + test_api.py + browser.py
 R03,1至9点可见性与缺失,空值和缺失分列且部分不进完整集,PASS,九槽保留，遮挡与空值分列且不进完整集,PASS,tests/fishpose/test_api.py
-R04,断网刷新登录过期与续审,服务端版本优先且无串账号,NOT_RUN,已测刷新续草稿，断网过期组合未完成,NOT_RUN,ROUNDS.md + test_api.py + browser.py
+R04,断网刷新登录过期与续审,服务端版本优先且无串账号,BLOCKED,离线重试与过期拒写通过，真实跨账号待核,BLOCKED,ROUNDS.md + test_api.py + browser.py
 R05,双人盲标遮蔽与裁决,独立身份且提交前不能偷看他人或预测,BLOCKED,测试身份隔离与裁决通过，真人未签,BLOCKED,ROUNDS.md + test_api.py + browser.py
 R06,并发保存重试部分失败,幂等返回旧版本409仅失败可重试,PASS,幂等与旧版本冲突后单项重试，未重复成功项,PASS,tests/fishpose/test_api.py
 R07,机器建议与人工真值分离,重跑不改人工点未核实不导出,PASS,合成人工修订与预测分开,PASS,ROUNDS.md + test_api.py + browser.py

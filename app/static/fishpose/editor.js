@@ -106,6 +106,7 @@ function undo(e) {
   else if (e.undo.length) Object.assign(e,e.undo.pop())
   e.candidate=false
   render(e)
+  canvas.focus({preventScroll:true})
 }
 function swap(e,head) {
   remember(e)

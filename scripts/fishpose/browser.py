@@ -119,6 +119,28 @@ def main():
         p.locator(".photo").first.click()
         p.locator("#approveE:enabled").wait_for()
         client = p.context.new_cdp_session(p)
+        for key in ("h", "b", "Shift+ArrowRight"):
+            p.keyboard.press(key)
+            p.locator("#undoE:enabled").click()
+            assert p.evaluate("document.activeElement.id") == "editCanvas"
+        for _ in range(3):
+            p.locator("#zoom").tap()
+            rect = p.locator("#editCanvas").bounding_box()
+            for event, delta in (("touchStart", 0), ("touchMove", 13), ("touchEnd", 0)):
+                touches = (
+                    []
+                    if event == "touchEnd"
+                    else [
+                        dict(
+                            x=rect["x"] + rect["width"] / 2 + delta,
+                            y=rect["y"] + rect["height"] / 2,
+                        )
+                    ]
+                )
+                client.send(
+                    "Input.dispatchTouchEvent", dict(type=event, touchPoints=touches)
+                )
+            p.locator("#undoE:enabled").tap()
         client.send("Performance.enable")
 
         def heap():
