@@ -1,0 +1,9 @@
+dataset,split,measure,license,admitted_pose,env,source_kind,observed_at_utc,scope,coverage,status,reason,evidence_id
+Accepted Pool,all,47批 6337审核 6167内容,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-1
+DS_M1_v1.1,all,5395行 4469内容 4442同审核,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-2
+DET_DS_v0.3,train/val/test,正4933/617/617 负492/62/61 框4978/623/621,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-3
+D01,train,2183→973,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-4
+D01,val,40→18,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-5
+D01,test,50→30,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-6
+D01,隔离,3894→0,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-7
+鳜鱼,train/val/test/隔离,138/3/2/264→59/1/2/0,UNKNOWN,0,both,D01,2027-01-02T00:39:15.283216+00:00,datasets,PARTIAL,UNKNOWN,实时撤回与用途未核,R36A-datasets-8

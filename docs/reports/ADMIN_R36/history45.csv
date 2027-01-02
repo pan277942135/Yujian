@@ -1,0 +1,2 @@
+prefix,missing,intersection,join_key,env,source_kind,observed_at_utc,scope,coverage,status,reason,evidence_id
+fish-assets,45,UNKNOWN,species+role+generation,both,R3,2027-01-02T00:39:15.283216+00:00,history45,PARTIAL,UNKNOWN,仅总量，无逐项关联,R36A-history45-1

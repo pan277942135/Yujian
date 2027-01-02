@@ -1,0 +1,23 @@
+env,service,ready_is_serving,traffic,traffic_utc,mount_utc,expected_mount,db,status,coverage,reason,scope,source_kind,observed_at_utc,evidence_id
+old,补全,True,100,2027-01-02T00:40:22.447851+00:00,2027-01-02T00:40:51.987612+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-1
+old,分割,True,100,2027-01-02T00:40:22.447851+00:00,2027-01-02T00:40:52.949823+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-2
+old,工厂,False,100,2027-01-02T00:40:22.447851+00:00,2027-01-02T00:40:53.905850+00:00,True,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-3
+new,写侧,True,100,2027-01-02T00:40:23.392115+00:00,2027-01-02T00:40:54.863693+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-4
+new,移动,True,100,2027-01-02T00:40:23.392115+00:00,2027-01-02T00:40:55.814650+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-5
+new,网页,True,100,2027-01-02T00:40:23.392115+00:00,2027-01-02T00:40:56.764584+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-6
+new,管理,True,100,2027-01-02T00:40:23.392115+00:00,2027-01-02T00:40:57.720464+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-7
+new,测试,True,100,2027-01-02T00:40:23.392115+00:00,2027-01-02T00:40:58.658219+00:00,False,UNKNOWN,OBSERVED,asia-east1 revision only,挂载不能证明实际连接,coverage,GET,2027-01-02T00:39:15.283216+00:00,R36A-coverage-8
+old,,,,,,,,OBSERVED,1/1,编号匹配,project,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-9
+old,,,,,,,,OBSERVED,1/1,实例名匹配，库未核,sql,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-10
+old,,,,,,,,BLOCKED,0/1,无只读别名,db,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-11
+old,,,,,,,,BLOCKED,0/2,禁止计量列表,buckets,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-12
+old,,,,,,,,BLOCKED,8 historical; live unknown,只复用R3汇总,prefixes,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-13
+old,,,,,,,,BLOCKED,180 historical; live unknown,动态目录不可见,roles,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-14
+old,,,,,,,,BLOCKED,UNKNOWN,无同包证据,mobile,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-15
+new,,,,,,,,OBSERVED,1/1,编号匹配,project,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-16
+new,,,,,,,,OBSERVED,1/1,实例名匹配，库未核,sql,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-17
+new,,,,,,,,BLOCKED,0/1,无只读别名,db,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-18
+new,,,,,,,,BLOCKED,0/1,禁止计量列表,buckets,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-19
+new,,,,,,,,BLOCKED,8 historical; live unknown,只复用R3汇总,prefixes,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-20
+new,,,,,,,,BLOCKED,180 historical; live unknown,动态目录不可见,roles,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-21
+new,,,,,,,,BLOCKED,UNKNOWN,无同包证据,mobile,observe+prior,2027-01-02T00:39:15.283216+00:00,R36A-coverage-22

@@ -1,0 +1,26 @@
+entry,feature,owner,access,implementation,env,source_kind,observed_at_utc,scope,coverage,status,reason,evidence_id
+/legacy,旧版总览,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-1
+/batches,数据批次,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-2
+/batches/upload,数据导入,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-3
+/review/bulk,快速审核,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-4
+/review,单张审核,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-5
+/species,鱼种管理,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-6
+/fish-knowledge,鱼鉴内容,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-7
+/feedback,用户反馈,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-8
+/datasets,数据集,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-9
+/training,模型训练,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-10
+/inference,模型实测,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-11
+/intelligence,模型智能分析,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-12
+/crop-qa,Crop QA,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-13
+/debug/detector-parity,Detector Parity,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-14
+/legacy/fishpose,鱼体姿态实验室,D1,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-15
+/debug/fish-completion-lab,鱼体补全实验室 · Fish Completion Lab,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-16
+/debug/fish-completion-lab-v02,自动鱼体资产 · Fish Asset Pipeline V0.2,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-17
+/debug/powerpaint-direct-lab,PowerPaint Direct Lab,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-18
+/debug/powerpaint-shape-guided-lab,PowerPaint Shape Guided Lab,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-19
+/platform/lab/fish-portrait,Fish Portrait POC,旧研发/内容,保留原权限，仅链接,代码入口,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-20
+R32,目录与有效卡,运营,读,reader,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-21
+R33,保存/激活/恢复/历史,发布管理员,受控写,core,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-22
+R35,标准/动态/徽章,素材管理员,实验读写,library35,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-23
+R35,停用与会话代次,测试管理员,模拟写,lab_identity,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-24
+R31,身份/鱼获/隐私,移动用户,业务读写,实际包未验,both,CODE,2027-01-02T00:39:15.283216+00:00,capabilities,PARTIAL,UNKNOWN,缺实时只读库及消费证据,R36A-capabilities-25

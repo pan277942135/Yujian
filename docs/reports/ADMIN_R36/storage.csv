@@ -1,0 +1,16 @@
+prefix,source,referenced,orphan,missing,pins,logical_bytes,generation_scope,owner_class_region_retention_consumer,env,source_kind,observed_at_utc,scope,coverage,status,reason,evidence_id
+raw,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-1
+incoming,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-2
+cleaning,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-3
+datasets/accepted_pool,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-4
+detector-datasets,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-5
+experiments,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-6
+models,78,0,0,0,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-7
+fish-assets,722,245,477,45,245,96163788,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-8
+fish_knowledge,0,0,0,0,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-9
+fish-bside,15,12,3,0,12,8833769,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-10
+bside-assets,12,12,0,0,12,9119406,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-11
+image_studio,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-12
+user_avatars,1,1,0,0,1,5822,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-13
+user_catches,36,29,7,0,29,14505910,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-14
+backup,4,0,0,0,UNKNOWN,UNKNOWN,manifest only,UNKNOWN,both,R3 historical,2027-01-02T00:39:15.283216+00:00,storage,PARTIAL,UNKNOWN,未列桶或对象，历史未命中不能推断删除,R36A-storage-15
