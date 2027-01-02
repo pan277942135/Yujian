@@ -1,0 +1,52 @@
+ID,场景,通过条件,证据类型,自测,回归,实际分母,证据位置,未通过原因
+A01,实时登记与历史复算,只读回滚，审核及框逐项对账，不可达时阻止放行,审计,BLOCKED,BLOCKED,6337历史,D02.md / ROUNDS.md,缺专用只读登记连接
+A02,鳜鱼差额,520−113、71 内容关系与实时增减单列,审计,BLOCKED,BLOCKED,520历史,D02.md / ROUNDS.md,历史差额复现，实时增减未知
+A03,同源传递与跨历史分区,相邻帧及别名合并，冲突整组隔离，测试图 GET 为零,审计,BLOCKED,BLOCKED,4075组,D02.md / ROUNDS.md,全池邻帧及人工近重复映射未登记
+A04,许可未明、撤权、有效期,所有读取、缓存回放、写入、后台任务立即复核,双轮,PASS,PASS,隔离撤权与时效,D02.md / ROUNDS.md,
+A05,分层抽样,按来源与目标去重，配额和不足可回算，未开验证图,实数,PASS,PASS,1314候查组，发放0,D02.md / ROUNDS.md,
+A06,对象变更及错误输入,过时代次、错框、巨图、非图、损坏、撤回均按原因拒绝,双轮,PASS,PASS,合成代次框尺寸与格式,D02.md / ROUNDS.md,
+A07,首图可读,获准真实开发图按版本解码，实例可选择，可保存私有草稿,真图,BLOCKED,BLOCKED,0图,D02.md / ROUNDS.md,无授权开发原图
+L01,Legacy 入口,顶部同一入口，登录后回本人任务，旧版导航与其他后台正常,浏览器,PASS,PASS,两轮Legacy及独立会话,OPERATIONS.md / ROUNDS.md,
+L02,关闭、只读、混配,关闭无写，真实源不读 fixture，未配置不破坏原页,双轮,PASS,PASS,双模式隔离,OPERATIONS.md / ROUNDS.md,
+L03,旧业务回归,分类检测审核、补全、训练只读页不变，无旧源写和训练调用,双轮,PASS,PASS,两轮34旧测试与54表,OPERATIONS.md / ROUNDS.md,
+L04,唯一身份与隔离,本人一次登录自动进入本人任务；未授权身份在隔离用例中拒绝；不需要额外真人,真图及隔离,BLOCKED,BLOCKED,1个本地身份,OPERATIONS.md / ROUNDS.md,未核实真实审核人获准图
+L05,持久与回滚,重启后保留原修订，备份恢复及停用通过，无旧库变动,专库,PASS,PASS,专库备份恢复与重启,OPERATIONS.md / ROUNDS.md,
+L06,URL 实测,新会话登录，读真图改草稿、退出重登、跨账号及重启回读；说明访问范围,真图浏览器,BLOCKED,BLOCKED,0图,OPERATIONS.md / ROUNDS.md,隧道空队列，缺直达HTTPS及真图回读
+L07,媒体隔离,原图、缩略图、旧蒙版、导出逐次核权，无地址和隐私字段泄露,双轮,PASS,PASS,合成四种媒体及撤权,OPERATIONS.md / ROUNDS.md,
+P01,四版同图回放,路线方向原因及空值相同，角差≤0.1°，点偏差≤1 工作像素,固定输入,PASS,PASS,六夹具乘四版,PARITY.md / ROUNDS.md,
+P02,真实冷分离,无 mask 的获准实例从原图分离到保存预测，版本可追溯，无伪缓存,真图,BLOCKED,BLOCKED,0图,PARITY.md / ROUNDS.md,缺许可与已授权运行时
+P03,EXIF 1至8及反投影,非方图多档拖动后保存、刷新、导出、重开逐点≤1 工作像素,浏览器,PASS,PASS,EXIF8种×3档×2轮,PARITY.md / ROUNDS.md,
+P04,斜置鳜鱼及眼斑,真眼与尾斑证据可查，无原图报阻塞,授权回归,BLOCKED,BLOCKED,0图,PARITY.md / ROUNDS.md,无获准真眼尾斑原图
+P05,夹具、触边及截断,夹具不作吻端，缺尾不虚构，不可安全批审,授权回归,BLOCKED,BLOCKED,0图,PARITY.md / ROUNDS.md,无获准旧例
+P06,多鱼及蒙版修订,同图切换实例无串鱼，旧修订可读，新预测不覆盖人工,真图,BLOCKED,BLOCKED,0图,PARITY.md / ROUNDS.md,隔离双实例已测，缺原始重叠实例
+P07,运行时缺失,缺资产拒绝自动推断、可手标，替代来源分别计数,双轮,PASS,PASS,运行时缺失及人工草稿,PARITY.md / ROUNDS.md,
+P08,任务中断,重启、超时、暂停、重复、撤权、换目标和迟到结果隔离,双轮,PASS,PASS,隔离作业控制与过期租约撤权,PARITY.md / ROUNDS.md,
+P09,Android 实际调用,对照生产引擎、稳定版本和原图，不能以同权重签收,原生,BLOCKED,BLOCKED,10个源码文件,PARITY.md / ROUNDS.md,无同图原生回执
+P10,输入匹配,同一正向位图、框、分数、32/50/68 提示，长边768并分轴比对,原生,BLOCKED,BLOCKED,0图,PARITY.md / ROUNDS.md,缺原生解码与同图检测框
+P11,概率后处理,Float32 边界、四连通对角、平局、空图及规范摘要精确重放,单测及原生,BLOCKED,BLOCKED,合成阈值与四连通,PARITY.md / ROUNDS.md,无原生Float32回执
+P12,轮廓与质量,覆盖率、跨度、闭合、可信轮廓、门槛和失败原因逐项对齐,原生,BLOCKED,BLOCKED,合成轮廓及质量,PARITY.md / ROUNDS.md,无原生判据逐图对照
+P13,同框原生对照,原生与后台输出逐例比较，部分差异标 NEAR，禁止空对空签收,真图原生,BLOCKED,BLOCKED,0图,PARITY.md / ROUNDS.md,无获准原图及原生输出
+P14,真实生产完整对比,六类场景按同图自动检测至实际消费逐项给证据，缺类明示,真图原生,BLOCKED,BLOCKED,0/6场景,PARITY.md / ROUNDS.md,缺检测到消费端的逐图证据
+R01,批审撤销,仅当页安全三点，跳过危险项，补偿撤销不覆盖后改,双轮,PASS,PASS,两轮24卡及撤销,REVIEW.md / ROUNDS.md,
+R02,键鼠与触控,数字、H/B、撤销、拖动、快捷键及焦点正常，不误提交,浏览器,PASS,PASS,四宽模拟触屏及键鼠,REVIEW.md / ROUNDS.md,
+R03,九槽六核心,缺失原因、遮挡和未审分开，部分集不能升完整,双轮,PASS,PASS,九槽及六核心,REVIEW.md / ROUNDS.md,
+R04,断网和跨账号,恢复原草稿，重试同一请求，换账号无残留,浏览器,PASS,PASS,断网回执丢失及账号切换两轮,REVIEW.md / ROUNDS.md,
+R05,单人快审,本人登录直接看到 R3.1 预标，确认后直接生效，无第二人或裁决依赖,真图浏览器,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,缺真图本人快审
+R06,并发及重试,同键同内容幂等，异内容和旧版本409，只重试失败项,双轮,PASS,PASS,冲突重试与幂等,REVIEW.md / ROUNDS.md,
+R07,预标与修订,建议未确认不计数，改点后保留原始预测，重跑不改人工记录,双轮,PASS,PASS,原始预测及修订分离,REVIEW.md / ROUNDS.md,
+R08,预检与撤权,撤权、组重复、旧版本和未决不得入集，真实冻结和正式导出关闭,双轮,PASS,PASS,预检撤权拒绝与冻结关闭,REVIEW.md / ROUNDS.md,
+R09,导出往返,合成 JSONL、COCO 27 数值、CSV 回读，真实 QA 仅私有最小范围,双轮,PASS,PASS,合成三格式及受限预检,REVIEW.md / ROUNDS.md,
+R10,性能及布局,四档宽度、切图100、保存30、P95和内存，真实与本地分开,浏览器,PASS,PASS,两轮各100翻30存,REVIEW.md / ROUNDS.md,
+R11,真实首批,20 个独立开发来源、8 张鳜鱼、六场景，未达成按实际数量报,真实分配,BLOCKED,BLOCKED,0/20,REVIEW.md / ROUNDS.md,缺准入
+R12,人工进度,一人一图一主任务，n/20 可回算。未改、修正、部分、跳过及撤销按有效版本去重,本人,BLOCKED,BLOCKED,0/20,REVIEW.md / ROUNDS.md,未分配不计本人工作量
+R13,结构接口,K1 未训练且数值为空，九槽来源、坐标、轴与缺失锚点明确,双轮,PASS,PASS,九槽与未训练接口,REVIEW.md / ROUNDS.md,
+R14,本机草稿隔离,草稿不自动入库或计为确认，若导入须验证绑定并清空 reviewed,双轮,PASS,PASS,本机页面未接入，草稿不计确认,REVIEW.md / ROUNDS.md,
+Z01,发布边界与CI,同一候选两轮报告，旧库零写、训练零调用、无新增费用资源，记录分支CI,交付,PASS,PASS,两轮隔离与分支CI,ROUNDS.md / ROUNDS.md,
+S01,后台自动准备,单账号，首批遇到重复准备不重复分配，无需点击启动，首张可用即开放,真图及隔离,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,隔离准备通过，缺真图
+S02,一次操作通过,可靠三点或六点均按显示范围一次确认并切下一条，不弹复核页,真图及隔离,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,合成六点通过，缺真图
+S03,仅改错点,单点微调或H/B修正后一次保存，建议不齐仍允许仅确认三点,真图及隔离,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,合成头尾修正通过，缺真图
+S04,按风险分流,疑难和分离异常不自动通过，不阻塞正常图；可暂跳过及重试,真图及隔离,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,缺真实分离和风险分层
+S05,防误审,长按重放、遮挡点、未渲染、过期来源、越权和未确认建议不得误计,真图及隔离,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,合成缺媒体及过期拒绝，缺真图
+S06,撤销和续审,已提交可补偿回退，刷新或重启恢复本人位置，批量撤销分别验冲突,真图及隔离,BLOCKED,BLOCKED,0图,REVIEW.md / ROUNDS.md,合成撤销通过，缺真图重启
+S07,旧模式隔离,历史盲批不阻塞新批，不产生双份任务，未暴露验证集不预标,真图及隔离,PASS,PASS,旧盲标与单人测试,REVIEW.md / ROUNDS.md,
+S08,负担实测,报告正常图每张动作数、等待时间、人工中位与P90及修正量，不以通过率代替准确率,真图及隔离,BLOCKED,BLOCKED,0次本人确认,REVIEW.md / ROUNDS.md,无可实测人工耗时

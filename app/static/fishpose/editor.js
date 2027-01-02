@@ -139,7 +139,7 @@ function setVisibility(e,v) {
   advance(e)
 }
 function pointer(e,event) {
-  const rect=canvas.getBoundingClientRect()
+  const rect=e.drag?.rect || canvas.getBoundingClientRect()
   const a=event.clientX-rect.left, b=event.clientY-rect.top
   const {x,y,w,h}=e.map
   return {x:(a-x)/w,y:(b-y)/h,a,b}
@@ -164,7 +164,7 @@ canvas.onpointerdown=event=>{
   const {x,y,a,b}=pointer(e,event)
   if (e.tool!=='pan' && (x<0 || y<0 || x>1 || y>1)) return
   canvas.setPointerCapture(event.pointerId)
-  e.drag={id:event.pointerId,a,b,ax:e.anchor[0],ay:e.anchor[1]}
+  e.drag={id:event.pointerId,rect:canvas.getBoundingClientRect(),a,b,ax:e.anchor[0],ay:e.anchor[1]}
   if (e.tool==='brush' || e.tool==='rubber') e.strokeStarts.push(e.strokes.length)
   if (!e.tool) {
     let min=event.pointerType==='touch'?19:12
@@ -258,7 +258,7 @@ async function save(e,action) {
     }
   }
   const payload=e.retryBody || (assisted?confirmation(e.r,e.points,e.mode==='six',e.started,e.operations):{...version(e.r),action,mode:e.mode,points:e.points.map(p=>confirmed(p)?p:null),reason:note})
-  if (e.r.solo && !assisted && !e.retryBody) {
+  if (e.r.solo && action!=='save_draft' && !assisted && !e.retryBody) {
     payload.elapsed_ms=Math.min(86400000,Math.round(performance.now()-(e.started||performance.now())))
     payload.operations=e.operations+1
   }
@@ -273,6 +273,7 @@ async function save(e,action) {
     e.undo=[]
     e.dirty=false
     e.updated(item,action)
+    if (action==='save_draft') canvas.focus({preventScroll:true})
     message('已保存 · '+(states[item.status]||item.status)+' · v'+item.revision)
     if (action!=='save_draft') {
       if (item.solo && e.advanceSolo) return await e.advanceSolo(item)

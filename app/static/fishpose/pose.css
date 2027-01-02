@@ -90,7 +90,7 @@ body.fp-shell{margin:0;background:#f4f7f7}
 .fp #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:12px;background:#123942;color:white;z-index:3;font-size:14px;max-width:90%;width:max-content;box-shadow:0 4px 20px #071a2a21}
 .fp #busy{margin-top:10px}
 .fp .key{font-family:inherit;background:#edf2f1;padding:1px 5px;border-radius:5px}
-.fp #message{color:#955300;font-size:13px}
+.fp #message{min-height:1.6em;color:#955300;font-size:13px}
 .fp .note{margin-top:6px}
 .fp .clear{font-size:12px;padding:5px 8px}
 .fp #fileLabel{max-width:65vw;overflow-wrap:anywhere}
