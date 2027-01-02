@@ -21,8 +21,16 @@ FLOW="__Host-r323-flow"
 COOKIE=dict(secure=True,httponly=True,samesite="strict",path="/")
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,redirect_slashes=False)
 WRITES=bool(os.getenv('WRITER') and os.getenv('PROOF'))
+if os.getenv("K_SERVICE"):
+    from target import validate
+    validate("admin", os.environ)
 if WRITES:
     from web import bridge
+if os.getenv("FISHPOSE_LINK"):
+    from web import fishpose
+    if os.environ.get("K_REVISION", "").startswith("yujian-r32-web-fp-"):
+        import threading
+        threading.Thread(target=fishpose.probe,args=(RP,),daemon=True).start()
 sessions={}
 flows={}
 rates={}
@@ -84,6 +92,8 @@ async def gate(req:Request,call_next):
         clean()
         path=req.url.path
         require(req.headers.get('host')==RP)
+        if os.getenv("FISHPOSE_LINK") and fishpose.handles(path):
+            return await fishpose.gateway(req, RP, active, signout)
         write=WRITES and (path.startswith('/admin/write/') or path=='/auth/write-options')
         if write:require(req.method=='POST',405)
         if req.method=="POST":
@@ -131,6 +141,8 @@ def files(name:str):
 def dashboard():
     html=(reader.base/'index.html').read_text().replace('<html ', '<html data-preflight="1" ')
     if WRITES:html=html.replace('<html ','<html data-writes="1" ').replace('GCP · 只读','GCP · 鱼鉴编辑')
+    if os.getenv("FISHPOSE_LINK"):
+        html=html.replace('<span id="account">','<a href="/fishpose/">鱼体姿态快审</a><span id="account">')
     return HTMLResponse(html.replace('<script defer src="ui.js">','<script defer src="/public/session.js"></script><script defer src="ui.js">'))
 
 @app.post("/auth/pair")

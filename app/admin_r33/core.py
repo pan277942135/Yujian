@@ -206,6 +206,11 @@ class Slot:
                          order by seq desc limit 1""")
         return bool(last and last[0]["result"] != "ACTIVE")
 
+    def content_allowed(self):
+        return self.role != "COVER_HERO" and self.q("""
+            select coalesce(has_table_privilege(to_regclass('public.fish_card_content_revisions'), 'INSERT'),false) ok
+        """)[0]["ok"]
+
     def history(self):
         current = self.current()
         records = self.events()
@@ -231,6 +236,7 @@ class Slot:
                     id=r["id"],
                     action=kind,
                     sha=item["sha"],
+                    content=item.get("content"),
                     reason=r["reason"],
                     time=r["time"],
                     ref=item.get("version")
@@ -238,6 +244,7 @@ class Slot:
                 )
             )
         return dict(
+            content_allowed=self.content_allowed(),
             locked=self.check_readback(),
             expected=fingerprint(current),
             title=current["content"].get("title"),
@@ -283,6 +290,7 @@ class Slot:
         from datetime import datetime, timezone
 
         now = datetime.now(timezone.utc)
+        content = m.get("content", previous["content"])
         self.media(m["obj"], m)
         if previous["card"]:
             self.q(
@@ -295,7 +303,7 @@ class Slot:
                 id=previous["version"],
             )
         if restore:
-            check(m["content"] == previous["content"], "历史文案已变化，禁止回退")
+            check(content == previous["content"] or self.content_allowed(), "缺少文案回退权限")
             vid, cid = m["version"], m["card"]
             if vid:
                 self.q(
@@ -357,12 +365,17 @@ class Slot:
                 cid = self.insert(
                     C,
                     species_id=self.sid,
-                    **previous["content"],
+                    **content,
                     image_url=m["url"],
                     status="ACTIVE",
                     asset_version_id=vid,
                     updated_at=now,
                 )
+                if content != previous["content"]:
+                    check(self.content_allowed(), "缺少文案发布权限")
+                    self.insert("fish_card_content_revisions", card_id=cid, asset_version_id=vid,
+                                content_revision=content["content_revision"], title=content["title"],
+                                description=content["description"], image_url=m["url"], created_by=actor)
             self.insert(
                 R,
                 batch_id=batch,
@@ -389,7 +402,7 @@ class Slot:
                 binding_id=cid,
                 binding_status="ACTIVE",
                 binding_image_url=m["url"],
-                cms_content_sha256=fingerprint(previous["content"]),
+                cms_content_sha256=fingerprint(content),
                 asset_status="ACTIVE",
                 reviewed_at=now,
                 frozen_at=now,
@@ -400,7 +413,7 @@ class Slot:
             == dict(
                 version=vid,
                 card=cid,
-                content=previous["content"],
+                content=content,
                 url=m["url"],
                 obj=m["obj"],
             )
@@ -431,7 +444,7 @@ class Slot:
     def change(self, actor, action, body, raw):
         check(
             action in ("upload", "publish", "restore")
-            and set(body)
+            and (set(body) - ({"title","description"} if action == "upload" else set()))
             == {
                 "species_id",
                 "role",
@@ -474,7 +487,22 @@ class Slot:
             )[0]["stamp"],
         )
         if action == "upload":
+            edited = None
+            if "title" in body or "description" in body:
+                check(self.content_allowed(), "未授权文案修订", 403)
+                title = body.get("title", "").strip()
+                description = body.get("description", "").strip()
+                try:
+                    structured = json.loads(description)
+                except ValueError:
+                    structured = None
+                check(0 < len(title) <= 256 and isinstance(structured, dict) and structured
+                      and len(description.encode()) <= 6000, "请填写标题和有效的知识卡 JSON 对象", 400)
+                edited = dict(current["content"], title=title, description=description,
+                              content_revision=current["content"]["content_revision"] + 1)
             event["media"] = self.save(raw, body["mime"])
+            if edited:
+                event["media"]["content"] = edited
         else:
             records = self.events()
             selected = next((r for r in records if r["id"] == body["target"]), None)

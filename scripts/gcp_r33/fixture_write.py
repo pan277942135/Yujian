@@ -19,6 +19,7 @@ with admin.begin() as db:
     c.execute("insert into species_catalog values('demo')")
     for table in (
         "fish_cards",
+        "fish_card_content_revisions",
         "fish_asset_import_batches",
         "fish_knowledge_asset_versions",
         "fish_knowledge_asset_reviews",
@@ -112,6 +113,18 @@ def run(role):
 
     first = read()
     draft = body()
+    if role == "GEAR":
+        draft.update(title="新标题", description='{"gear":"钓竿"}')
+        assert not first["content_allowed"]
+        try:
+            call("upload", draft, png("blue"))
+        except HTTPException as err:
+            assert err.status_code == 403
+        else:
+            raise AssertionError("unexpected content access")
+        with admin.begin() as conn:
+            conn.exec_driver_sql("grant insert,select(id) on fish_card_content_revisions to r33_writer")
+            conn.exec_driver_sql("grant usage on sequence fish_card_content_revisions_id_seq to r33_writer")
     saved = call("upload", draft, png("blue"))
     assert (
         saved == call("upload", draft, png("blue"))
@@ -125,6 +138,10 @@ def run(role):
     attempt = body(saved["id"])
     pub = call("publish", attempt)
     assert pub["state"] == "ACTIVE" and read()["url"] == pub["url"]
+    if role == "GEAR":
+        assert read()["title"] == "新标题"
+        with admin.begin() as conn:
+            assert conn.exec_driver_sql("select content_revision from fish_card_content_revisions").scalar_one() == 2
     assert call("publish", attempt) == pub
     journal = call("journal", {})["items"]
     assert not journal[1]["pending"] and journal[0]["result"] == "ACTIVE"
@@ -137,6 +154,7 @@ def run(role):
         raise AssertionError()
     if first["current"]:
         restore = call("restore", body(attempt["request_id"]))
+        assert read()["title"] == first["title"]
         assert restore["state"] == "ACTIVE" and read()["url"] == first["url"]
 
 
@@ -150,6 +168,8 @@ if __name__ == "__main__" and os.getenv("BROWSER"):
     os.environ.update(WRITER="fixture", PROOF="test", SUBJECT=sha(b"test"))
     from web import bridge
 
+    from target import target, instance
+    os.environ.update(INSTANCE=instance, DB_NAME=target["database"], BUCKET=target["bucket"])
     import writer
 
     os.environ.update(AUDIENCE="fixture", REGISTRY_GENERATION="1")

@@ -16,6 +16,11 @@ async function credential(register){
  const response={}
  for(const field of ['clientDataJSON','attestationObject','authenticatorData','signature','userHandle'])if(c.response[field])response[field]=encode(c.response[field])
  const r=await post('finish',{id:c.id,type:c.type,rawId:encode(c.rawId),response})
+ if(!r.registered && location.pathname==='/fishpose/'){
+  const result=await fetch('/fishpose/open',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+  if(!result.ok)throw Error('审核权限未开通或服务暂不可用，请稍后重试。')
+  return location.replace('/legacy/fishpose/review')
+ }
  if(!r.registered)return location.replace('/admin/')
  $('details').open=false
  $('section').hidden=true

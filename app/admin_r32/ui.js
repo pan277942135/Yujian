@@ -883,6 +883,16 @@
         maxLength: 150
       })
       reason.setAttribute('aria-label', '操作原因')
+      let title, description
+      if (data.content_allowed) {
+        el(area, 'h3', '随图片发布知识卡文案')
+        title = el(area, 'textarea', data.title, { maxLength: 256 })
+        description = el(area, 'textarea', data.description, { rows: 8 })
+        title.setAttribute('aria-label', '知识卡标题')
+        description.setAttribute('aria-label', '知识卡内容 JSON')
+      } else if (row.role !== 'COVER_HERO') {
+        el(area, 'small', '文案只读，当前权限仅支持换图。')
+      }
       const field = el(area, 'input', '', {
         type: 'file',
         accept: 'image/jpeg,image/png,image/webp',
@@ -995,6 +1005,10 @@
                 'image/webp': 'webp'
               } [f?.type]
             if (!ext || picture.hidden) throw Error('请先选择有效的 JPEG、PNG 或 WebP 图片')
+            if (title && (title.value !== data.title || description.value !== data.description)) {
+              body.title = title.value
+              body.description = description.value
+            }
             body.mime = f.type
             payload = new FormData()
             payload.append('meta', JSON.stringify(body))
@@ -1026,7 +1040,7 @@
             throw e
           }
           const message = result.state === 'DRAFT' ? '已保存草稿，尚未发布' : result.state === 'ACTIVE' ?
-            '已生效，版本与图片回读通过。手机显示待核验。' : '已提交，回读异常。请停止操作并核对版本。'
+            '服务端已生效，版本与图片回读通过。网关可读性与同包显示待核验。' : '已提交，回读异常。请停止操作并核对版本。'
           await refresh(message)
           if (result.state === 'FAILED_AFTER_COMMIT') area.inert = true
           render()
@@ -1048,6 +1062,10 @@
         const a = el(area, 'article')
         el(a, 'strong', record.action === 'publish' ? '待发布草稿' : '历史版本 ' + record.ref)
         el(a, 'p', record.time + ' · ' + record.reason)
+        if (record.content) {
+          el(a, 'strong', record.content.title)
+          el(a, 'p', record.content.description, { className: 'copy' })
+        }
         el(a, 'small', 'SHA256 ' + record.sha)
         const canvas = el(a, 'canvas', '', {
           hidden: true

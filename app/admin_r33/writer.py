@@ -15,7 +15,9 @@ from core import check, execute, LIMIT
 
 app = FastAPI(docs_url=None, openapi_url=None, redoc_url=None)
 RP = "yujian-r32-web-675975160410.asia-east1.run.app"
-P = "project-9ed80efd-dc7c-4960-b6b"
+from target import validate, target
+P = target["project"]
+validate("writer", os.environ)
 
 
 @lru_cache
@@ -28,15 +30,15 @@ def resources():
         pool_pre_ping=True,
         hide_parameters=True,
         creator=lambda: c.connect(
-            P + ":asia-east1:yujian-r3",
+            os.environ["INSTANCE"],
             "pg8000",
             user="r33_writer",
             password=os.environ["DB_PASSWORD"],
-            db="yujian_r3",
+            db=os.environ["DB_NAME"],
             ip_type=IPTypes.PRIVATE,
         ),
     )
-    return db, storage.Client().bucket(P + "-r3-media")
+    return db, storage.Client().bucket(os.environ["BUCKET"])
 
 
 def verify(data, registry):

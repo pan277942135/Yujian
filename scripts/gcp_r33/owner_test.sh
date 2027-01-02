@@ -5,7 +5,7 @@ d(){ sudo -n docker "$@"; }
 d run --rm -d --name "$name" -p 127.0.0.1:8393:8393 -e POSTGRES_DB=yujian_r3 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:15-bookworm -c listen_addresses=127.0.0.1
 trap 'd logs "$name-api" 2>&1 | tail -30 || true; d stop "$name-api" "$name" >/dev/null' EXIT
 for i in {1..30}; do if d exec "$name" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi; sleep 1; done
-d run -d --name "$name-api" --rm --network container:"$name" -e BROWSER=1 -v "$PWD/app/admin_r32:/srv:ro" -v "$PWD/app/admin_r33:/writer:ro" -v "$PWD/app/fish_knowledge:/models:ro" -v "$PWD/scripts/gcp_r33:/tools:ro" -v "$PWD/scripts/gcp_r32:/checks:ro" yujian-r33-read:local python /tools/fixture_write.py
+d run -d --user "$(id -u):$(id -g)" --name "$name-api" --rm --network container:"$name" -e BROWSER=1 -e PYTHONPATH=/config -v "$PWD/scripts/gcp_r37/target.py:/config/target.py:ro" -v "$PWD/docs/backend/gcp-r37/targets.json:/config/targets.json:ro" -v "$PWD/app/admin_r32:/srv:ro" -v "$PWD/app/admin_r33:/writer:ro" -v "$PWD/app/fish_knowledge:/models:ro" -v "$PWD/scripts/gcp_r33:/tools:ro" -v "$PWD/scripts/gcp_r32:/checks:ro" yujian-r33-read:local python /tools/fixture_write.py
 for i in {1..20}; do if curl -s http://127.0.0.1:8393/ >/dev/null; then break; fi; sleep 1; done
 f=$(mktemp)
 sed -e 's/8183/8393/g' -e '/^    q = new/,$d' scripts/gcp_r32/web/browser_check.py > "$f"
