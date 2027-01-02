@@ -56,9 +56,22 @@ def account(suffix):
     return login
 
 
+def negative(token):
+    data=json.loads((out/'private-a.json').read_text())
+    me=call('GET','/me',token)
+    assert me['id']==data['id']
+    payload=dict(username=data['username'],password=data['password'],nickname='联调')
+    call('POST','/auth/register',json=payload,status=409)
+    call('POST','/auth/register',json=dict(payload,username='?'),status=422)
+    call('POST','/auth/login',json=dict(username=data['username'],password=secrets.token_urlsafe(16)),status=401)
+    assert call('GET','/me',token)['id']==data['id']
+    print('PRIVATE_NEGATIVE_PASS')
+
+
 def business():
     login=account('a')
     token,me=login()
+    negative(token)
     other,_=account('b')()
     caps=call('GET','/catches/capabilities',token)
     assert caps['metadata_version']>=1 and caps['idempotency_keys'] and caps['lookup_by_client_record_id']
@@ -133,5 +146,7 @@ if __name__=='__main__':
         assert client.get('/docs').status_code==404
         if sys.argv[1]=='slots':
             slots(catalog)
+        elif sys.argv[1]=='negative':
+            negative(account('a')()[0])
         else:
             business()

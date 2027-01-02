@@ -21,7 +21,7 @@ plan = json.loads(state.read_text()) if state.exists() else {}
 region = '--region='+t['region']
 roles = ('writer','admin')
 sources = {'writer':['core.py','writer.py'],
-           'admin':['index.html','style.css','reader.py','ui.js','web/bridge.py','web/main.py','web/fishpose.py','web/login.js']}
+           'admin':['index.html','style.css','reader.py','ui.js','web/bridge.py','web/main.py','web/fishpose.py','web/login.js','web/mobile.py']}
 base = {'writer':'e30326cf1d80ec7f0d2b6fc3765d562c237d33008fd8fb5b0fc8218d1540a917',
         'admin':'f7c071ae38ce8aceaf1b39d74fba0d807ca8025da380bc0466f4ad577bb83cd4'}
 
@@ -54,6 +54,9 @@ def inspect(role):
     if role in roles:
         check(spec['serviceAccountName']==name+'@'+t['project']+'.iam.gserviceaccount.com','service identity')
     if role=='writer':
+        policy=json.loads(g('run','services','get-iam-policy',name,region,'--format=json'))
+        members={m for b in policy.get('bindings',[]) if b['role']=='roles/run.invoker' for m in b['members']}
+        check(members=={'serviceAccount:'+t['admin']+'@'+t['project']+'.iam.gserviceaccount.com'},'writer IAM drift')
         check(obj['metadata']['annotations'].get('run.googleapis.com/invoker-iam-disabled')!='true','public writer')
         if image.endswith('@sha256:'+base[role]):
             # Pinned R33 binary hardcodes the project, instance, DB and bucket.
@@ -70,14 +73,19 @@ def inspect(role):
     return result
 
 
-def build(role,old):
+def build(role,old,current):
     root=Path('app/admin_r33' if role=='writer' else 'app/admin_r32')
     files={f:root/f for f in sources[role]}
     files.update({'target.py':Path('scripts/gcp_r37/target.py'),'targets.json':Path('docs/backend/gcp-r37/targets.json')})
     key=digest({f:hashlib.sha256(p.read_bytes()).hexdigest() for f,p in files.items()})
     if plan[role].get('key')==key:
         return
-    check(old['image'].endswith('@sha256:'+base[role]),'unexpected base image')
+    if plan[role].get('candidate'):
+        check(current['revision']==plan[role]['candidate'] and current['image']==plan[role]['pin'],
+              'new source needs the previous rollout resolved first')
+        old=current
+    else:
+        check(old['image'].endswith('@sha256:'+base[role]),'unexpected base image')
     tag='yj-r37-'+role+':'+key[:16]
     with tempfile.TemporaryDirectory() as tmp:
         for name,path in files.items():
@@ -91,7 +99,7 @@ def build(role,old):
         mod='writer' if role=='writer' else 'web.main'
         subprocess.run(['docker','run','--rm','--network=none',*env,tag,'python','-c','import '+mod],check=True)
     pin=push(tag,t[role])
-    plan[role].update(key=key,pin=pin,candidate=t[role]+'-r37-'+pin.split(':')[-1][:12])
+    plan[role].update(before=old,key=key,pin=pin,candidate=t[role]+'-r37-'+pin.split(':')[-1][:12])
     save()
 
 
@@ -101,8 +109,8 @@ def switch(role,src,dst):
     check(inspect(role)['revision']==dst,'traffic not confirmed')
 
 
-def rollback():
-    for role in reversed(roles):
+def rollback(affected=roles):
+    for role in reversed(affected):
         item=plan.get(role,{})
         if item.get('candidate') and inspect(role)['revision']==item['candidate']:
             switch(role,item['candidate'],item['before']['revision'])
@@ -126,15 +134,17 @@ def probe(role):
 
 def deploy(role):
     item=plan[role]
-    old=item['before']
-    build(role,old)
     current=inspect(role)
+    build(role,item['before'],current)
+    old=item['before']
     new=item['candidate']
     if current['revision']!=new:
         check(current['revision']==old['revision'] and current['config']==old['config'],'revision drift')
         if current['latest']!=new:
             check(current['latest']==old['revision'],'another candidate exists')
             args=['--image='+item['pin'],'--revision-suffix='+new[len(t[role])+1:],'--no-traffic']
+            if role=='admin' and os.getenv('R37_ENABLE_WEB_RELAY')=='1':
+                args+=['--update-env-vars=R37_MOBILE=1']
             if role=='writer':
                 args+=['--update-env-vars=INSTANCE='+instance+',DB_NAME='+t['database']+',BUCKET='+t['bucket']]
             g('run','services','update',t[role],region,*args)
@@ -142,28 +152,35 @@ def deploy(role):
         check(revision['status']['imageDigest']==item['pin'] and any(
             c['type']=='Ready' and c['status']=='True' for c in revision['status']['conditions']),'candidate not ready')
         validate(role,{e['name']:e.get('value') for e in revision['spec']['containers'][0]['env']})
+        affected.append(role)
         switch(role,old['revision'],new)
+    else:
+        check(current['image']==item['pin'],'unexpected active image')
     probe(role)
 
 
 mode=sys.argv[1] if len(sys.argv)>1 else 'status'
+if __name__!='__main__':
+    mode='library'
 if mode=='rollback':
     rollback()
     sys.exit()
-check(g('projects','describe',t['project'],'--format=value(projectNumber)')==t['number'],'project')
-for role in ('upstream','gateway',*roles):
+if mode!='library':
+    check(g('projects','describe',t['project'],'--format=value(projectNumber)')==t['number'],'project')
+for role in (() if mode=='library' else ('upstream','gateway',*roles)):
     live=inspect(role)
     if role in roles:
         plan.setdefault(role,dict(before=live))
     else:
         plan[role]=live
 if mode=='resume':
+    affected=[]
     save()
     for role in roles:
         try:
             deploy(role)
         except Exception:
-            rollback()
+            rollback(affected)
             raise
 elif mode=='verify':
     for role in roles:

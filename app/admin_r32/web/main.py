@@ -94,6 +94,11 @@ async def gate(req:Request,call_next):
         require(req.headers.get('host')==RP)
         if os.getenv("FISHPOSE_LINK") and fishpose.handles(path):
             return await fishpose.gateway(req, RP, active, signout)
+        if os.getenv('R37_MOBILE') == '1' and (path == '/health' or path.startswith('/api/v1/')):
+            from web import mobile
+            response = await mobile.forward(req)
+            response.headers.update({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"})
+            return response
         write=WRITES and (path.startswith('/admin/write/') or path=='/auth/write-options')
         if write:require(req.method=='POST',405)
         if req.method=="POST":
