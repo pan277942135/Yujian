@@ -241,3 +241,65 @@ def test_subject_rotation(context):
     with pytest.raises(Exception) as e:
         auth.login("invalid")
     assert e.value.status_code == 429
+
+
+def test_open_review_can_detect_revocation_even_with_same_queue_size(context):
+    c, records = context
+    pilot.reconcile()
+    (old,) = rows(c)
+    assert c.get(A + "/summary").json()["visible_assignments"] == [old["assignment_id"]]
+    records[0]["version"] = "new-grant"
+    pilot.reconcile()
+    (new,) = rows(c)
+    assert old["assignment_id"] != new["assignment_id"]
+    assert c.get(A + "/summary").json()["visible_assignments"] == [new["assignment_id"]]
+    records.clear()
+    assert c.get(A + "/summary").json()["visible_assignments"] == []
+
+
+def test_mobile_review_clears_open_editor_on_revoke(context):
+    import os
+    from urllib.parse import urlsplit
+
+    if not os.getenv("FISHPOSE_PARITY"):
+        pytest.skip("Requires Chromium")
+    from playwright.sync_api import sync_playwright
+
+    client, records = context
+    pilot.reconcile()
+    errors = []
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        if url.netloc != "testserver" or route.request.method != "GET":
+            return route.abort()
+        res = client.get(url.path + "?" + url.query)
+        route.fulfill(
+            status=res.status_code,
+            content_type=res.headers.get("content-type", "application/octet-stream"),
+            body=res.content,
+        )
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_BIN") or None)
+        page = browser.new_page(
+            viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        )
+        page.set_default_timeout(12000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", serve)
+        page.goto("http://testserver/legacy/fishpose/review")
+        card = page.locator(".card")
+        card.wait_for()
+        assert card.bounding_box()["y"] < 300
+        assert not page.locator("#approveM").is_visible()
+        card.locator(".photo").click()
+        page.locator("#editor[open]").wait_for()
+        page.wait_for_load_state("networkidle")
+        records.clear()
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.get_by_text("预览已锁定").wait_for()
+        assert card.count() == 0
+        assert not page.locator("#editor").is_visible()
+        assert not errors
+        browser.close()

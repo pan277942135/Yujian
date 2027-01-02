@@ -165,6 +165,8 @@ def summary(db, actor, role, csrf):
         solo=solo.enabled(),
         real=solo.real(),
         policy=solo.POLICY if solo.enabled() else None,
+        # Assignment IDs rotate on re-grant even when the queue size is unchanged.
+        visible_assignments=[i["assignment_id"] for i in items] if solo.real() else None,
         snapshot="pilot" if solo.real() else "synthetic-v1",
         counts=counts,
         species=Counter(i["species"] for i in items),

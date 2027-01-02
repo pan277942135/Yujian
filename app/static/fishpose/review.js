@@ -1,5 +1,5 @@
 import {confirmation,eligible,actionLabel,queues} from './solo.js'
-import {$,h,div,small,states,session,copy,reason,enc,ask,version,request,writable,error,notice,toast,button,select,root,refresh,title,admin} from './common.js'
+import {$,h,div,small,states,session,copy,reason,enc,ask,version,request,writable,error,httpError,notice,toast,button,select,root,refresh,title,admin} from './common.js'
 import {confirmed,initial,orientation,flip,paint,preview,loadMedia,visible} from './paint.js'
 import {issues,openEditor,discardEditor,edited} from './editor.js'
 
@@ -55,7 +55,12 @@ function updateSelection() {
     entry.pick.title=ids.has(id)?'选择此项':hints(entry.r) || '不符合批量条件'
   }
   if (samples) $('gap').textContent='计划 '+quantity.value+' · 已选 '+n+' · 缺口 '+Math.max(0,Number(quantity.value)-n)
-  else $('skip').textContent='本页可批审 '+eligible.length+' / '+rows.length+' · 未保存 '+drafts.size
+  else if (session.real) {
+    const batchVisible=!!eligible.length || !!undoId
+    $('selectAll').closest('.batch').hidden=!batchVisible
+    $('skip').textContent=drafts.size?'未保存 '+drafts.size:''
+    for (const [id,entry] of rendered) entry.pick.hidden=!ids.has(id)
+  } else $('skip').textContent='本页可批审 '+eligible.length+' / '+rows.length+' · 未保存 '+drafts.size
 }
 function image(entry) {
   const r=entry.r,pts=getPoints(r)
@@ -306,7 +311,10 @@ async function load(start=0,changeURL=true) {
   grid.replaceChildren()
   rows.forEach(card)
   if (session.solo && rows.length) focusCard(rendered.get(idOf(rows[0])),false)
-  if (!rows.length) grid.append(div('empty pane','当前筛选下没有样本'))
+  if (!rows.length) grid.append(div('empty pane',session.real && !session.counts.instances
+    ? '暂无获准的开发样本。首张准备好后会自动显示。'
+    : '当前筛选下没有样本'))
+  $('page').hidden=session.real && !offset && total<=PAGE
   if (changeURL) history.replaceState({},'',url())
   $('page').replaceChildren(
     button('上一页',()=>load(Math.max(0,offset-PAGE)),'',!offset),
@@ -598,12 +606,20 @@ function bindSolo() {
     if (entry) entry.row.querySelector(target)?.click()
   })
   let polling=false
-  const timer=setInterval(async()=>{
-    if (polling || stopped || openRow || busy || document.hidden) return
+  const poll=async()=>{
+    if (polling || stopped || (openRow && !session.real) || busy || document.hidden) return
     polling=true
     try {
       await refresh()
+      if (stopped) return
+      if (session.real) {
+        const allowed=new Set(session.visible_assignments)
+        if (rows.some(r=>!allowed.has(idOf(r))) || (openRow && !allowed.has(idOf(openRow)))) {
+          throw httpError(403)
+        }
+      }
       progress()
+      if (openRow) return
       if (!rows.length && query.get('solo_status')==='todo' && session.counts.todo) await load(offset)
       for (const entry of rendered.values()) {
         if (!entry.awaiting || selected.has(idOf(entry.r)) || drafts.has(idOf(entry.r))) continue
@@ -615,10 +631,16 @@ function bindSolo() {
       }
     } catch(e) {error(e)}
     finally {polling=false}
-  },10000)
-  window.addEventListener('pagehide',()=>clearInterval(timer))
+  }
+  const timer=setInterval(poll,10000)
+  if (session.real) document.addEventListener('visibilitychange',poll)
+  window.addEventListener('pagehide',()=>{
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange',poll)
+  })
   window.addEventListener('fp-restricted',()=>{
-    if (!session.real) return
+    // Full revocation has already unmounted the controls via fp-signout.
+    if (!session.real || !grid.isConnected) return
     stopped=true
     lazy.disconnect()
     for (const entry of rendered.values()) {

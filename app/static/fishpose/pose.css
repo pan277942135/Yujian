@@ -268,3 +268,22 @@ body.fp-shell{margin:0;background:#f4f7f7}
  .fp.solo .dfoot .flex{flex-wrap:wrap}
  .fp.solo .card .photo{height:clamp(178px,30dvh,300px)}
 }
+
+/* Keep Legacy and all filters accessible without pushing the fish below the fold. */
+.fp .mobile-nav{display:none}
+@media(max-width:660px){
+ .quick-review:not(.show-nav)>header,
+ .quick-review:not(.show-nav) #tabs,
+ .quick-review:not(.show-nav) .fields,
+ .quick-review:not(.show-nav) #main>.title,
+ .quick-review:not(.show-nav) #identity,
+ .quick-review:not(.show-nav) #main>.spread:has(.legend){display:none}
+ .quick-review .fp .mobile-nav{display:inline-flex}
+ .quick-review .fp .wrap>.title{gap:3px;margin-bottom:6px}
+ .quick-review .fp .brand{font-size:15px;gap:5px}
+ .quick-review .fp .brand svg{width:26px;height:26px}
+ .quick-review .fp .wrap>.title button{padding:9px 5px}
+ .quick-review .fp #main>.pane{padding:7px 10px}
+ .quick-review .fp .meter{margin:5px 0}
+ .quick-review .fp .ctop{padding:7px 10px}
+}

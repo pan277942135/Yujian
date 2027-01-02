@@ -77,6 +77,16 @@ async function start() {
   await refresh()
   if (session.solo) {
     document.querySelector('.fp').classList.add('solo')
+    if (session.real && page==='review') {
+      document.body.classList.add('quick-review')
+      const nav=button('导航',()=>{
+        const expanded=document.body.classList.toggle('show-nav')
+        nav.setAttribute('aria-expanded',String(expanded))
+        if (expanded) revealActive()
+      },'bare mobile-nav')
+      nav.setAttribute('aria-expanded','false')
+      $('how').before(nav)
+    }
     for (const a of Array.from($('tabs').children)) {
       if (['samples','prelabel','cases','training'].includes(a.pathname.split('/').pop())) a.remove()
     }

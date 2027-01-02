@@ -40,7 +40,10 @@ class ReviewGateway:
 
                 outgoing = MutableHeaders(scope=message)
                 outgoing["Cache-Control"] = "private, no-store"
-                outgoing["Referrer-Policy"] = "no-referrer"
+                # A form with no-referrer sends a null Origin, even on this host.
+                outgoing["Referrer-Policy"] = (
+                    "same-origin" if scope["path"] == "/login" else "no-referrer"
+                )
                 outgoing["X-Content-Type-Options"] = "nosniff"
                 outgoing["X-Frame-Options"] = "DENY"
             await send(message)

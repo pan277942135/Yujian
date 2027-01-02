@@ -44,6 +44,13 @@ class ReleaseTests(unittest.TestCase):
         assert client("192.0.2.2").post("/login", headers=HEADERS).status_code == 403
 
 
+    def test_login_form_keeps_origin_private_and_rejects_null(self):
+        c = client()
+        page = c.get("/login", headers={"x-forwarded-proto": "https"})
+        # Chromium sends Origin: null on form POST with no-referrer.
+        assert page.headers["referrer-policy"] == "same-origin"
+        assert c.post("/login", headers={**HEADERS, "origin": "null"}).status_code == 403
+
     def test_denied(self):
         c = client()
         for headers in [{}, {"x-forwarded-proto": "https"},
