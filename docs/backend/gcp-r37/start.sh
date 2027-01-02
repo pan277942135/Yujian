@@ -115,5 +115,5 @@ step CODEX "即将启动 Codex，工作区 $PWD"
 command -v codex >/dev/null || { echo "R37_STOP 找不到 codex"; exit 127; }
 prompt=$(cat "$D/START.md")
 [[ -n "$prompt" ]] || { echo "R37_STOP START.md 为空"; exit 5; }
-exec codex --add-dir "$ANDROID_ROOT" --add-dir "$E" "$prompt
+exec codex --sandbox workspace-write --ask-for-approval on-request --add-dir "$ANDROID_ROOT" --add-dir "$E" "$prompt
 合同目录 $D，当前目录为后端，Android 工作区 $ANDROID_ROOT，私有证据 $E。先读已有断点并直接实施，禁止清理其他任务。"
