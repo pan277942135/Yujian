@@ -5,7 +5,7 @@ from collections import Counter
 from fastapi import APIRouter, Request, HTTPException, BackgroundTasks
 from fastapi.responses import Response, JSONResponse
 from starlette.concurrency import run_in_threadpool
-from . import storage as store, datasets, tasks
+from . import storage as store, datasets, tasks, solo, identity_provider as sessions
 from .domain import QUERY, one, lookup, public, revise, mask_edit
 from .geometry import require
 from app.secure import _configured_key, _cookie_value, COOKIE_NAME
@@ -27,6 +27,9 @@ def identity(request):
         "请先登录控制台",
         401,
     )
+    if solo.real():
+        require(os.getenv("FISHPOSE_ISOLATED") == "1", "需要隔离预览", 403)
+        return sessions.authenticate(request.cookies.get(sessions.COOKIE, ""))
     require(
         os.getenv("FISHPOSE_SOURCE_MODE", "fixture") == "fixture"
         and os.getenv("FISHPOSE_ISOLATED") == "1",
@@ -138,12 +141,31 @@ def summary(db, actor, role, csrf):
         )
     ]
     counts["frozen"] = len(history)
+    if solo.enabled():
+        solo.metrics(items, counts)
+        counts["undos"] = sum(
+            db.execute(
+                "select count(*) from fp_revision where assignment=? and json_extract(data,'$.action') in ('undo','undo_last')",
+                (item["assignment_id"],),
+            ).fetchone()[0]
+            for item in items
+        )
+    if solo.real():
+        batches = (
+            [dict(id="pilot", mode="review", name="本人开发审核", count=len(items))]
+            if items
+            else []
+        )
+        history, jobs = [], []
     return dict(
         actor=actor,
         role=role,
         readonly=store.readonly() or role == "observer",
-        source_mode="fixture",
-        snapshot="synthetic-v1",
+        source_mode="approved_readonly" if solo.real() else "fixture",
+        solo=solo.enabled(),
+        real=solo.real(),
+        policy=solo.POLICY if solo.enabled() else None,
+        snapshot="pilot" if solo.real() else "synthetic-v1",
         counts=counts,
         species=Counter(i["species"] for i in items),
         scenes=sorted({i["scene"] for i in items}),
@@ -183,11 +205,25 @@ def read(db, who, path, q):
                 row["id"],
                 q.get("version", row["mask_version"]),
             )[col]
+        elif solo.real():
+            from .pilot import original
+            from .domain import png
+
+            data = png(original(db, row), var == "thumb")
         else:
             data = one(db, f"select {var} from fp_source where id=?", row["source_id"])[
                 var
             ]
+        if solo.real() and (
+            not var.startswith("mask")
+            or str(q.get("version", row["mask_version"])) == str(row["mask_version"])
+        ):
+            sessions.media_receipt(csrf, solo.token(public(row)), var)
         return Response(data, media_type="image/png", headers=PRIVATE)
+    if kind == "structure":
+        from .android import structure
+
+        return structure(public(lookup(db, actor, id)))
     if kind == "jobs":
         return tasks.jobview(tasks.job(db, actor, id))
     if kind == "exports":
@@ -273,6 +309,19 @@ def read(db, who, path, q):
         items.sort(key=lambda i: i["status"] != "pending")
     else:
         items.sort(key=lambda i: i[sort])
+    if solo.enabled():
+        status = q.get("solo_status", "all")
+        items = [
+            i
+            for i in items
+            if status in ("", "all", i.get("solo_status"))
+            or (status == "todo" and i.get("solo_status") != "done")
+        ]
+        items.sort(
+            key=lambda i: {"ready": 0, "repair": 1, "failed": 2, "done": 3}.get(
+                i.get("solo_status"), 4
+            )
+        )
     start = int(q.get("offset", 0))
     limit = int(q.get("limit", 24))
     require(start >= 0 and 0 < limit <= 60, "分页范围无效")
@@ -294,6 +343,37 @@ def write(db, who, path, b, key):
     actor, role, _ = who
     parts = path.split("/")
     kind = parts[0]
+    if solo.real():
+        if path == "datasets/preflight":
+            return dict(
+                count=sum(i["complete"] for i in available(db, actor, role)),
+                issues=["真实数据冻结与导出关闭"],
+            )
+        require(
+            kind in ("bulk", "assignments", "instances"), "本批仅开放个人开发审核", 403
+        )
+        require(
+            not any(
+                k in b
+                for k in (
+                    "reviewer_id",
+                    "actor",
+                    "role",
+                    "subject",
+                    "risk",
+                    "safe",
+                    "prediction",
+                )
+            ),
+            "禁止覆盖服务端字段",
+        )
+        if path == "bulk" or b.get("action") in ("confirm_direction", "confirm_six"):
+            for entry in b.get("items", []) if path == "bulk" else [b]:
+                sessions.media_receipt(who[2], entry.get("display_token", ""))
+        if kind == "instances" and len(parts) == 3 and parts[2] == "retry":
+            from .pilot import retry
+
+            return retry(db, actor, parts[1])
     if kind in ("bulk", "assignments", "instances"):
         require(role in ("admin", "reviewer"), "没有审核权限", 403)
     elif kind == "cases":
@@ -391,6 +471,16 @@ def transact(who, path, body, key):
             saved = json.loads(prior["reply"])
             if "assignment_id" in saved:
                 lookup(db, actor, saved["assignment_id"])
+            if solo.real():
+                for r in saved.get("results", []):
+                    lookup(db, actor, r["assignment_id"])
+                if "assignment_id" in saved:
+                    return public(lookup(db, actor, saved["assignment_id"]))
+                require(
+                    path.startswith("bulk") or "assignment_id" in saved,
+                    "请重新读取",
+                    409,
+                )
             return saved
         result = write(db, who, path, body, key)
         db.execute(
@@ -443,6 +533,12 @@ async def api_write(path: str, request: Request, background: BackgroundTasks):
     try:
         body = json.loads(raw)
         require(type(body) == dict, "请求体无效")
+        if path == "logout" and solo.real():
+            sessions.logout(request.cookies[sessions.COOKIE])
+            response = JSONResponse({"ok": True}, headers=PRIVATE)
+            for cookie in (sessions.COOKIE, COOKIE_NAME):
+                response.delete_cookie(cookie)
+            return response
         result = await run_in_threadpool(transact, who, path, body, key)
     except sqlite3.IntegrityError:
         raise HTTPException(409, "版本或任务冲突")

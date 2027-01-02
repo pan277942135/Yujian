@@ -117,6 +117,10 @@ def bulk(db, actor, body, key, undo=None):
                 )
             else:
                 item = check(row, entry)
+                if item.get("solo"):
+                    from .solo import validate
+
+                    validate(item, entry)
                 require(item["safe"], "仅允许安全、未编辑的三点方向")
                 pts = [
                     dict(p, reviewed=True) for p in item["prediction"]["points"][:3]
@@ -186,7 +190,7 @@ def enqueue(db, actor, body):
     ]
     jid = uid()
     db.execute(
-        "insert into fp_job values(?,?,?,?,'running',?,0,'[]',0,CURRENT_TIMESTAMP)",
+        "insert into fp_job(id,actor,batch,type,state,todo,done,errors,elapsed,started) values(?,?,?,?,'running',?,0,'[]',0,CURRENT_TIMESTAMP)",
         (jid, actor, bid, typ, dump(todo)),
     )
     return jobview(job(db, actor, jid))

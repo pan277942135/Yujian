@@ -118,7 +118,7 @@ def freeze(db, actor, b):
     )
     for r in records:
         db.execute(
-            "insert into fp_member values(?,?,?,?,?)",
+            "insert into fp_member(dataset,instance,assignment,revision,record) values(?,?,?,?,?)",
             (did, r["id"], r["assignment_id"], r["revision"], dump(r)),
         )
     return dict(id=did, **view)

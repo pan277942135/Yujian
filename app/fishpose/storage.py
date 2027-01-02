@@ -9,6 +9,11 @@ from pathlib import Path
 from contextlib import contextmanager, closing
 from sqlalchemy.engine import make_url
 
+V2 = """
+CREATE TABLE fp_grant(source TEXT PRIMARY KEY REFERENCES fp_source,ref TEXT,version TEXT,UNIQUE(ref,version));
+CREATE TABLE fp_work(instance TEXT PRIMARY KEY REFERENCES fp_instance,task TEXT UNIQUE,state TEXT,lease TEXT,until REAL,attempt INTEGER DEFAULT 0,reason TEXT,receipt TEXT,updated REAL);
+CREATE TABLE fp_mode(mode TEXT PRIMARY KEY);
+"""
 APP_ID = 0x46504B31
 SCHEMA = """
 CREATE TABLE fp_snapshot (id TEXT PRIMARY KEY, mode TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -70,8 +75,16 @@ def target():
 
 
 @contextmanager
-def database(write=False):
+def database(write=False, *, internal=False):
     p = target()
+    real = os.getenv("FISHPOSE_SOURCE_MODE") == "approved_readonly"
+    grants = set()
+    if real and not internal:
+        from .identity_provider import account
+        from .source_adapter import authorized
+
+        subject = account()["subject"]
+        grants = {(r["id"], r["version"], subject) for r in authorized(subject)}
     with closing(
         sqlite3.connect(
             p.as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=5
@@ -79,9 +92,15 @@ def database(write=False):
     ) as db:
         if (
             db.execute("PRAGMA application_id").fetchone()[0] != APP_ID
-            or db.execute("PRAGMA user_version").fetchone()[0] != 1
+            or db.execute("PRAGMA user_version").fetchone()[0] != 2
         ):
             raise ValueError("未迁移")
+        if db.execute("select mode from fp_mode").fetchone()[0] != (
+            "approved_readonly" if real else "fixture"
+        ):
+            raise ValueError("来源与专库不匹配")
+        db.create_function("fp_real", 0, lambda: int(real))
+        db.create_function("fp_allowed", 3, lambda *args: int(args in grants))
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         with db:
@@ -92,13 +111,30 @@ def database(write=False):
 def migrate():
     p = target()
     if p.exists():
-        with database():
+        with closing(sqlite3.connect(p)) as db:
+            if db.execute("pragma application_id").fetchone()[0] != APP_ID:
+                raise ValueError("不是姿态专库")
+            if db.execute("pragma user_version").fetchone()[0] == 1:
+                if os.getenv("FISHPOSE_SOURCE_MODE") == "approved_readonly":
+                    raise ValueError("真实模式需要新专库")
+                db.executescript(
+                    "BEGIN IMMEDIATE;"
+                    + V2
+                    + "INSERT INTO fp_mode(mode) VALUES('fixture'); PRAGMA user_version=2; COMMIT;"
+                )
+        with database(internal=True):
             return
     p.touch(mode=0o600, exist_ok=False)
     with closing(sqlite3.connect(p)) as db:
         db.executescript(
-            f"BEGIN; PRAGMA application_id={APP_ID}; PRAGMA user_version=1;"
+            f"BEGIN; PRAGMA application_id={APP_ID}; PRAGMA user_version=2;"
             + SCHEMA
+            + V2
+            + (
+                "INSERT INTO fp_mode(mode) VALUES('approved_readonly');"
+                if os.getenv("FISHPOSE_SOURCE_MODE") == "approved_readonly"
+                else "INSERT INTO fp_mode(mode) VALUES('fixture');"
+            )
             + "COMMIT;"
         )
 
@@ -111,11 +147,11 @@ def maintenance(action):
         if p.exists():
             raise ValueError("恢复前需先停机并归档当前库")
         p.with_suffix(".offline").rename(p)
-        with database() as db:
+        with database(internal=True) as db:
             assert db.execute("pragma integrity_check").fetchone()[0] == "ok"
         return
     backup = p.with_suffix(".backup")
-    with database() as db:
+    with database(internal=True) as db:
         backup.touch(mode=0o600, exist_ok=False)
         with closing(sqlite3.connect(backup)) as other:
             db.backup(other)

@@ -2,7 +2,7 @@
 
 import io, json, uuid, time
 from PIL import Image, ImageDraw
-from . import engine
+from . import engine, solo
 from .storage import dump, sha
 from .geometry import require, points, geometry, classify, disagreements, unit
 
@@ -65,7 +65,7 @@ def seed(db, n=48, actor="local"):
             else ["横持", "竖提", "斜置", "倒置", "截尾", "低证据"][j % 6]
         )
         db.execute(
-            "insert into fp_source values(?, 'synthetic-v1',?, 'train',?,?,'fixture',0,?,?,?,?)",
+            "insert into fp_source(id,snapshot,group_key,split,species,scene,permission,withdrawn,width,height,media,thumb) values(?, 'synthetic-v1',?, 'train',?,?,'fixture',0,?,?,?,?)",
             (
                 i,
                 i,
@@ -79,11 +79,11 @@ def seed(db, n=48, actor="local"):
         l, t, r, b = body.getchannel("A").getbbox()
         box = [l / bg.width, t / bg.height, (r - l) / bg.width, (b - t) / bg.height]
         db.execute(
-            "insert into fp_instance values(?,?,?,1,?,?,?)",
+            "insert into fp_instance(id,source,bbox,version,edge,multi,target) values(?,?,?,1,?,?,?)",
             (i, i, dump(box), int(j % 6 == 4), int(multi), "primary"),
         )
         db.execute(
-            "insert into fp_mask values(?,1,NULL,'fixture','[]',?,?,'synthetic')",
+            "insert into fp_mask(instance,version,parent,actor,strokes,data,thumb,origin) values(?,1,NULL,'fixture','[]',?,?,'synthetic')",
             (i, png(body), png(body, True)),
         )
         db.execute(
@@ -112,7 +112,9 @@ QUERY = """select i.id,i.source as source_id,i.bbox,i.version instance_version,i
  left join fp_mask m on m.instance=i.id and m.version=(select max(version) from fp_mask where instance=i.id)
  left join fp_prediction p on p.rowid=(select max(rowid) from fp_prediction where instance=i.id and version=i.version and mask=m.version)
  left join fp_revision r on r.assignment=a.id and r.rev=a.revision
- where s.withdrawn=0 and s.permission='fixture' and s.split='train' and z.mode='fixture' """
+ where s.withdrawn=0 and s.split='train' and ((s.permission='fixture' and z.mode='fixture' and fp_real()=0)
+ or (s.permission='pose' and z.mode='approved_readonly' and fp_real()=1 and b.mode='review' and b.id='pilot'
+ and exists(select 1 from fp_grant g where g.source=s.id and fp_allowed(g.ref,g.version,a.actor)=1))) """
 
 
 def lookup(db, actor, aid):
@@ -130,8 +132,12 @@ def safe(row, pred):
         and row["status"] == "pending"
         and not row["multi"]
         and not row["edge"]
-        and row["origin"] in ("synthetic", "magictouch")
-        and row["scene"] in ("横持", "竖提", "斜置", "倒置")
+        and (
+            (row["permission"] == "fixture" and row["origin"] == "synthetic")
+            or (row["permission"] == "pose" and row["origin"] == "magictouch")
+        )
+        and row["scene"]
+        in ("横持", "竖提", "斜置", "倒置", "横持或平放", "斜置弯体透视")
         and pred
         and pred["route"] == "TURN"
         and pred["turn"] is not None
@@ -183,6 +189,7 @@ def public(row):
         diffs=json.loads(item["diffs"] or "[]"),
         reason=item["reason"] or "",
     )
+    solo.decorate(item, data)
     for k in (
         "data",
         "result",
@@ -220,8 +227,32 @@ def revise(db, actor, aid, body, key, undo=None):
     action = body.get("action")
     reason = body.get("reason") or ""
     require(isinstance(reason, str) and len(reason) <= 500, "原因过长")
+    previous = None
+    if item.get("solo") and action == "undo_last":
+        require(
+            row["status"]
+            in ("direction_reviewed", "six_reviewed", "partial", "excluded", "hold")
+            and not item["stale"],
+            "没有可撤销的版本",
+            409,
+        )
+        previous = (
+            one(
+                db,
+                "select * from fp_revision where assignment=? and rev=?",
+                aid,
+                row["revision"] - 1,
+            )
+            if row["revision"] > 1
+            else {}
+        )
+        undo = True
+        body = dict(body, points=[None] * 9, mode="three")
     ps = points(body.get("points"))
     mode = body.get("mode")
+    if item.get("solo") and action in ("confirm_direction", "confirm_six"):
+        ps, mode = solo.confirm(item, body, ps)
+        action = "submit"
     if undo:
         status, complete, geom = "pending", False, {}
     else:
@@ -230,8 +261,21 @@ def revise(db, actor, aid, body, key, undo=None):
         )
     rev = row["revision"] + 1
     data = dict(mode=mode, action=action, points=ps, complete=complete, geometry=geom)
+    if item.get("solo"):
+        solo.receipt(data, item, body)
+        data["action"] = body.get("action")
+        if previous:
+            require(
+                previous["mask"] == row["mask_version"]
+                and previous["prediction"] == item["prediction_id"],
+                "旧版本失效",
+                409,
+            )
+            data = json.loads(previous["data"])
+            data["action"] = "undo_last"
+            status = previous["status"]
     db.execute(
-        "insert into fp_revision values(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)",
+        "insert into fp_revision(assignment,rev,instance_version,mask,prediction,status,data,actor,reason,request,created) values(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)",
         (
             aid,
             rev,
@@ -271,15 +315,28 @@ def mask_edit(db, actor, row, body):
     require(row["mask_version"] == body.get("mask_version"), "蒙版已更新", 409)
     strokes = body.get("strokes")
     require(isinstance(strokes, list) and 0 < len(strokes) <= 2000, "需要修正笔迹")
-    raw = one(db, "select media from fp_source where id=?", row["source_id"])
-    base = Image.open(io.BytesIO(raw["media"])).convert("RGBA")
-    parent = one(
-        db,
-        "select data from fp_mask where instance=? and version=?",
-        row["id"],
-        row["mask_version"],
+    if solo.real():
+        from .pilot import original
+
+        base = original(db, row).convert("RGBA")
+    else:
+        raw = one(db, "select media from fp_source where id=?", row["source_id"])
+        base = Image.open(io.BytesIO(raw["media"])).convert("RGBA")
+    parent = (
+        one(
+            db,
+            "select data from fp_mask where instance=? and version=?",
+            row["id"],
+            row["mask_version"],
+        )
+        if row["mask_version"]
+        else None
     )
-    alpha = Image.open(io.BytesIO(parent["data"])).getchannel("A")
+    alpha = (
+        Image.open(io.BytesIO(parent["data"])).getchannel("A")
+        if parent
+        else Image.new("L", base.size)
+    )
     draw = ImageDraw.Draw(alpha)
     for s in strokes:
         require(
@@ -297,10 +354,10 @@ def mask_edit(db, actor, row, body):
         draw.ellipse([x - r, y - r, x + r, y + r], fill=0 if s["erase"] else 255)
     base.putalpha(alpha)
     db.execute(
-        "insert into fp_mask values(?,?,?,?,?,?,?,'assisted')",
+        "insert into fp_mask(instance,version,parent,actor,strokes,data,thumb,origin) values(?,?,?,?,?,?,?,'assisted')",
         (
             row["id"],
-            row["mask_version"] + 1,
+            (row["mask_version"] or 0) + 1,
             row["mask_version"],
             actor,
             dump(strokes),

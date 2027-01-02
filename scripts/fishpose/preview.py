@@ -12,6 +12,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--port", type=int, default=8417)
     parser.add_argument("--readonly", action="store_true")
+    parser.add_argument("--solo", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     base = args.directory.absolute()
@@ -47,6 +48,7 @@ def main():
         FISHPOSE_SOURCE_MODE="fixture",
         FISHPOSE_READONLY=str(int(args.readonly)),
         FISHPOSE_ROLE="admin",
+        FISHPOSE_SOLO=str(int(args.solo)),
         ORT_DISABLE_TELEMETRY="1",
     )
 
