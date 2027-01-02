@@ -1,3 +1,4 @@
+import {confirmation,eligible,actionLabel,queues} from './solo.js'
 import {$,h,div,small,states,session,copy,reason,enc,ask,version,request,writable,error,notice,toast,button,select,root,refresh,title,admin} from './common.js'
 import {confirmed,initial,orientation,flip,paint,preview,loadMedia,visible} from './paint.js'
 import {issues,openEditor,discardEditor,edited} from './editor.js'
@@ -20,10 +21,12 @@ function nextOffset() {
 }
 const allowed=r=>['admin','reviewer'].includes(session.role) && r.safe && !r.blind && !r.stale && !drafts.has(idOf(r)) && r.prediction?.route==='TURN' && r.status==='pending'
 const locked=r=>session.role==='judge' || r.case_state || (r.blind && !['pending','draft','hold'].includes(r.status))
-const safeToSelect=r=>samples ? admin() && !r.blind && !r.revision : writable() && allowed(r) && rendered.get(idOf(r))?.media?.mask && !failures.has(idOf(r))
+const safeToSelect=r=>session.solo && (view.value==='clean' || failedWrites.has(idOf(r))) ? false : samples ? admin() && !r.blind && !r.revision : writable() && allowed(r) && rendered.get(idOf(r))?.media?.mask && !failures.has(idOf(r))
 function label(r) {
   if (failures.has(idOf(r)) || failedWrites.has(idOf(r))) return '读取或提交失败'
   if (drafts.has(idOf(r))) return '未保存'
+  if (r.solo_status==='failed' && r.status==='hold') return '已跳过 · 分离异常'
+  if (r.solo_status==='failed') return '分离异常'
   if (r.complete) return '六点完整'
   if (r.status!=='pending') return states[r.status]||r.status
   if (r.blind) return '独立盲标'
@@ -63,6 +66,7 @@ function image(entry) {
 function redraw(entry) {
   const r=entry.r,pts=getPoints(r),id=idOf(r),draft=drafts.has(id),done=r.complete || ['six_reviewed','direction_reviewed'].includes(r.status)
   const stale=draft && !currentDraft(r)
+  entry.card.classList.toggle('unsaved',draft)
   const canEdit=writable() && !locked(r) && !stale
   const ready=entry.media && !entry.media.warning
   entry.chip.textContent=label(r)
@@ -72,13 +76,19 @@ function redraw(entry) {
   const line=div('subtle',hints(r))
   line.title=line.textContent
   const angle=r.blind?'仅看原图':orientation(r,pts).text
-  info.append(div('info',h('b','',angle),line,small([r.split,r.prediction?.route,r.blind?'':r.prediction?.retention!=null?'保留 '+(100*r.prediction.retention).toFixed(1)+'%':'','已核 '+pts.filter(confirmed).length+'/9'].filter(Boolean).join(' · '))))
+  if (r.solo) {
+    const detail=h('details','',h('summary','','规则依据'),line,small(r.prediction?.route||'手标'))
+    info.append(div('spread',h('b','',angle),detail))
+    const risk=[r.edge?'触边':'',r.multi?'多鱼':'',...(r.prediction?.risks||[])].filter(Boolean)
+    if (risk.length) info.append(div('inline-error',risk.join(' · ')))
+  } else info.append(div('info',h('b','',angle),line,small([r.split,r.prediction?.route,r.blind?'':r.prediction?.retention!=null?'保留 '+(100*r.prediction.retention).toFixed(1)+'%':'','已核 '+pts.filter(confirmed).length+'/9'].filter(Boolean).join(' · '))))
   if (stale) info.append(div('inline-error','版本已变化，旧修正未应用，请先撤销修正'))
   if (entry.media?.warning) info.append(div('inline-error',entry.media.warning))
   if (failedWrites.has(id)) info.append(div('inline-error',failedWrites.get(id)),button('重新核对',()=>{failedWrites.delete(id);redraw(entry)},'soft'))
   if (failures.has(id)) info.append(div('inline-error',failures.get(id)),button('重试读取',()=>read(entry),'soft'))
   const edit=()=>enter(r)
-  if (samples) {
+  if (r.solo) soloActions(entry,info,canEdit,draft)
+  else if (samples) {
     info.append(div('flex note',button('查看实例',edit,'soft'),small('来源 '+r.source+' · '+r.permission)))
   } else {
     const quick=allowed(r) && ready && !failures.has(id)
@@ -95,19 +105,26 @@ function redraw(entry) {
 }
 function adjust(entry,head) {
   const points=copy(getPoints(entry.r))
-  flip(points,head)
+  flip(points,head,entry.r.solo)
+  entry.actions=(entry.actions||0)+1
   drafts.set(idOf(entry.r),{points,stamp:JSON.stringify(version(entry.r))})
   redraw(entry)
+  if (entry.r.solo && !points[2]) {
+    enter(entry.r)
+    $('pt').children[2].click()
+    $('message').textContent='请补充背侧位置'
+  }
 }
 async function single(entry,action) {
   const r=entry.r
-  const note=action==='excluded' || action==='hold'?await reason(action==='hold'?'待定原因':'排除原因',issues):''
+  const note=r.solo && action==='hold'?'暂跳过':action==='excluded' || action==='hold'?await reason(action==='hold'?'待定原因':'排除原因',issues):''
   if (note==null) return
   const points=getPoints(r).map((p,i)=>action==='submit' && i<3 ? {...p,reviewed:true} : confirmed(p)?p:null)
   try {
     const item=await request('/assignments/'+enc(r.assignment_id)+'/revisions',{...version(r),action,mode:'three',reason:note,points})
     if (!entry.card.isConnected || r!==entry.r) return
-    updated(item)
+    updated(item,action)
+    if (r.solo && action!=='save_draft') await advance(item)
     await refresh()
     progress()
     toast(states[item.status]||'已保存')
@@ -117,7 +134,8 @@ async function single(entry,action) {
     throw err
   }
 }
-function updated(item) {
+function updated(item,action) {
+  if (item.solo && action && action!=='save_draft') saved(item)
   const id=idOf(item), entry=rendered.get(id)
   drafts.delete(id)
   selected.delete(id)
@@ -127,14 +145,15 @@ function updated(item) {
   const old=entry.r
   // Keep the cursor on the next unseen record when rows leave the current filter.
   const filter=query.get('status')
-  if (query.get('sort')==='pending' && old.status==='pending' && item.status!=='pending') removed.add(id)
+  if (item.solo && query.get('solo_status') && (item.solo_status==='done' || (query.get('solo_status')!=='todo' && item.solo_status!==query.get('solo_status')))) removed.add(id)
+  if (!item.solo && query.get('sort')==='pending' && old.status==='pending' && item.status!=='pending') removed.add(id)
   if (filter && (['safe','attention','reviewed'].includes(filter)
     ? (filter==='safe'?!item.safe:filter==='attention'?item.safe:!['direction_reviewed','six_reviewed','adjudicated'].includes(item.status))
     : old.status===filter && item.status!==filter)) removed.add(id)
   rows[rows.indexOf(old)]=item
   entry.r=item
   redraw(entry)
-  if (old.mask_version!==item.mask_version) read(entry)
+  if (old.mask_version!==item.mask_version || (session.real && old.display_token!==item.display_token && item.solo_status!=='done')) read(entry)
 }
 async function read(entry) {
   entry.controller?.abort()
@@ -147,6 +166,7 @@ async function read(entry) {
     if (entry.controller!==c || !entry.card.isConnected) {data.close();return}
     failures.delete(idOf(entry.r))
     entry.media=data
+    entry.started=performance.now()
     if (entry.reselect && safeToSelect(entry.r)) selected.add(idOf(entry.r))
     entry.reselect=false
   } catch(err) {
@@ -179,6 +199,12 @@ function card(r) {
   const row=div('row')
   const box=h('article','card',div('spread ctop',label,chip),photo,div('band',pv,caption),row)
   const entry={card:box,photo,caption,preview:pv,pick,chip,row,r}
+  if (r.solo) {
+    entry.awaiting=r.solo_status==='failed' && session.real
+    box.addEventListener('pointerdown',()=>focusCard(entry,false))
+    box.addEventListener('focusin',()=>focusCard(entry,false))
+    label.prepend((offset+rows.indexOf(r)+1)+' · ')
+  }
   box.dataset.id=idOf(r)
   photo.setAttribute('role','button')
   photo.setAttribute('aria-label','打开原图精调 · '+label.textContent)
@@ -192,6 +218,7 @@ function card(r) {
   lazy.observe(box)
 }
 function release() {
+  focusCard(null)
   lazy.disconnect()
   resize.disconnect()
   for (const entry of rendered.values()) {
@@ -210,13 +237,13 @@ function url(r) {
 function enter(r,replace=false) {
   openRow=r
   const draft=currentDraft(r)
-  const row={...r,locked:locked(r) || samples}
+  const row={...r,locked:locked(r) || samples || r.solo_status==='done'}
   if (draft) {row.points=draft.points;row.revision=r.revision}
   if (!samples) {
     history[replace?'replaceState':'pushState']({editor:true},'',url(r))
   }
   openEditor(row,{
-    dirty:!!draft,
+    dirty:!!draft,undoLast:r.solo?undoLast:null,advanceSolo:r.solo?advance:null,
     updated,
     exit,
     has:step=>{
@@ -247,7 +274,7 @@ function exit(complete=false) {
 }
 function progress() {
   const counts=session.counts
-  const n=(counts.direction_reviewed||0)+(counts.six_reviewed||0)
+  const n=session.solo?counts.confirmed:(counts.direction_reviewed||0)+(counts.six_reviewed||0)
   for (const b of document.querySelectorAll('.fp .filters button[data-status]')) {
     const key=b.dataset.status
     b.querySelector('b').textContent=key?counts[key]??'':counts.instances
@@ -262,7 +289,7 @@ async function load(start=0,changeURL=true) {
   q.set('offset',start)
   q.set('limit',PAGE)
   const result=await request('/instances?'+q,undefined,control.signal)
-  if (control!==loading) return
+  if (control!==loading || stopped) return
   offset=start
   query.set('offset',start)
   total=result.total
@@ -277,6 +304,7 @@ async function load(start=0,changeURL=true) {
   release()
   grid.replaceChildren()
   rows.forEach(card)
+  if (session.solo && rows.length) focusCard(rendered.get(idOf(rows[0])),false)
   if (!rows.length) grid.append(div('empty pane','当前筛选下没有样本'))
   if (changeURL) history.replaceState({},'',url())
   $('page').replaceChildren(
@@ -287,7 +315,7 @@ async function load(start=0,changeURL=true) {
   progress()
 }
 async function bulk(undo=false) {
-  const items=rows.filter(r=>selected.has(idOf(r)) && safeToSelect(r)).map(r=>({assignment_id:r.assignment_id,page_token:r.page_token,visible:true,...version(r)}))
+  const items=rows.filter(r=>selected.has(idOf(r)) && safeToSelect(r)).map(r=>({assignment_id:r.assignment_id,page_token:r.page_token,display_token:r.display_token,visible:true,...version(r)}))
   if (!undo && (!items.length || !await ask('确认 '+items.length+' 条鱼的三个点？','仅确认方向，剩余点待补。请确认已逐张核对吻端、尾端与背侧。本页其余 '+(rows.length-items.length)+' 条不提交。'))) return
   const result=await request(undo?'/bulk/'+enc(undoId)+'/undo':'/bulk',undo?{}:{items})
   const bad=result.results.filter(v=>v.status!=='success')
@@ -329,6 +357,8 @@ export async function review(isSample,detail) {
   query=new URLSearchParams(location.search)
   const assignment=query.get('assignment')
   query.delete('assignment')
+  const statusKey=session.solo?'solo_status':'status'
+  if (session.solo && !query.has(statusKey) && !detail) query.set(statusKey,'todo')
   if (!query.has('sort')) query.set('sort','pending')
   title(samples?'样本选择':'鱼体姿态快审',samples?'按组选择已有鱼获，沿用来源及历史划分。':'先看原图上的头、尾、背，再看转正后的鱼。拖动错位的点即可修正。')
   const fields=div('flex fields')
@@ -350,8 +380,8 @@ export async function review(isSample,detail) {
     filter('visibility','可见性',[['2','可见'],['1','遮挡可定位'],['0','缺失']])
   }
   const tabs=div('flex filters scrollable')
-  for (const [key,txt] of filters) {
-    const b=button(txt,async()=>{if (key)query.set('status',key);else query.delete('status'); await load();tabs.querySelectorAll('button').forEach(t=>t.className=t===b?'dark':'')},key===(query.get('status')||'')?'dark':'')
+  for (const [key,txt] of session.solo?queues:filters) {
+    const b=button(txt,async()=>{if (key || session.solo)query.set(statusKey,key);else query.delete(statusKey); await load();tabs.querySelectorAll('button').forEach(t=>t.className=t===b?'dark':'')},key===(query.get(statusKey)||'')?'dark':'')
     b.dataset.status=key
     b.append(h('b','',key?session.counts[key]:session.counts.instances))
     tabs.append(b)
@@ -378,7 +408,7 @@ export async function review(isSample,detail) {
   }
   view=select('图片查看方式',[['photo','标记原图'],['cut','分离鱼体'],['clean','纯原图']],'photo')
   view.id='view'
-  view.onchange=()=>rendered.forEach(image)
+  view.onchange=()=>rendered.forEach(session.solo?redraw:image)
   const doIt=Object.assign(button('',samples?createBatch:()=>bulk(),'soft'),{id:'approveM'})
   const undo=Object.assign(button('撤销上步',()=>bulk(true),'bare'),{id:'undoB',hidden:samples})
   const batch=div('spread batch',div('flex batch',h('label','',check,samples?'按组选取本页':'选择可快审项'),doIt,undo),view)
@@ -402,6 +432,7 @@ export async function review(isSample,detail) {
   })
   legend.append(small('虚线为待核建议'))
   $('main').append(pane,div('spread',legend,countEl('div','page','flex page')),grid,div('keys','点图进入微调　·　H 对调头尾　·　B 切换背侧　·　1–9 选点　·　方向键微移　·　Enter 确认并继续　·　Esc 关闭'))
+  if (session.solo) bindSolo()
   await load(Number(query.get('offset'))||0,!detail)
   if (detail) {
     const r=rows.find(x=>x.id===detail && (!assignment || idOf(x)===assignment)) || await request('/instances/'+enc(detail)+(assignment?'?assignment='+enc(assignment):''))
@@ -413,6 +444,198 @@ export async function review(isSample,detail) {
       else exit()
     } else if (location.pathname.startsWith(root+'/review/')) location.reload()
   })
-  window.addEventListener('beforeunload',ev=>{if (drafts.size) {ev.preventDefault();ev.returnValue=''}})
+  window.addEventListener('beforeunload',ev=>{if (!stopped && drafts.size) {ev.preventDefault();ev.returnValue=''}})
   window.addEventListener('pagehide',release)
+}
+
+// Keep the current page mounted while a reviewer is looking at it.
+let lastSaved, active, busy=false, stopped=false
+function focusCard(entry,scroll=true) {
+  active?.card.classList.remove('current')
+  active=entry
+  if (!entry) return
+  entry.card.classList.add('current')
+  if (scroll) entry.card.scrollIntoView({block:'center',behavior:'instant'})
+}
+async function advance(item) {
+  if (openRow) exit()
+  const index=rows.findIndex(r=>idOf(r)===idOf(item))
+  const ordered=rows.slice(index+1).concat(rows.slice(0,index))
+  const available=ordered.filter(r=>r.solo_status!=='done' && r.status!=='hold' && !failures.has(idOf(r)))
+  let next=available.find(r=>r.solo_status==='ready') || available[0]
+  if (!next && offset+rows.length<total && !selected.size && !drafts.size) {
+    await load(nextOffset())
+    next=rows[0]
+  }
+  if (next) focusCard(rendered.get(idOf(next)))
+  else {
+    focusCard(null)
+    toast('本页已处理，异常与暂跳过项可稍后继续')
+  }
+}
+function saved(item) {
+  lastSaved=item
+  $('soloUndo').hidden=false
+}
+const undoLast={
+  available:()=>!!lastSaved,
+  async run() {
+    const r=lastSaved
+    if (!r || busy || edited()) return
+    busy=true
+    grid.inert=true
+    try {
+      const item=await request('/assignments/'+enc(r.assignment_id)+'/revisions',
+        {...version(r),action:'undo_last',display_token:r.display_token})
+      lastSaved=null
+      $('soloUndo').hidden=true
+      if (openRow) exit()
+      updated(item)
+      removed.delete(idOf(item))
+      await refresh()
+      progress()
+      const entry=rendered.get(idOf(item))
+      if (entry) focusCard(entry)
+      else enter(item)
+      toast('已撤销上次保存')
+    } finally {grid.inert=false;busy=false}
+  }
+}
+async function retry(entry) {
+  if (busy) return
+  busy=true
+  try {
+    await request('/instances/'+enc(entry.r.id)+'/retry',{})
+    entry.awaiting=true
+    toast('已请求重试，等待处理')
+  } finally {busy=false}
+}
+async function approve(entry,six) {
+  const r=entry.r, points=getPoints(r)
+  if (busy || stopped || !entry.media?.mask || !eligible(r,points,six) || view.value==='clean' || entry.card.hidden || !entry.card.isConnected) return
+  busy=true
+  const body=entry.retryBody || confirmation(r,points,six,entry.started,entry.actions)
+  entry.card.inert=true
+  try {
+    let item
+    try {
+      item=await request('/assignments/'+enc(r.assignment_id)+'/revisions',body)
+    } catch(e) {
+      if (!e.status || e.status>=500) entry.retryBody=body
+      else entry.retryBody=null
+      failedWrites.set(idOf(r),e.message)
+      redraw(entry)
+      throw e
+    }
+    entry.retryBody=null
+    updated(item,'submit')
+    await advance(item)
+    await refresh()
+    progress()
+  } finally {
+    entry.card.inert=false
+    busy=false
+  }
+}
+function soloActions(entry,info,canEdit,draft) {
+  const r=entry.r,points=getPoints(r),edit=()=>enter(r)
+  const ready=canEdit && entry.media?.mask && view.value!=='clean'
+  const six=ready && eligible(r,points,true)
+  const dir=ready && eligible(r,points,false)
+  const failed=r.solo_status==='failed'
+  if (entry.retryBody) {
+    info.append(button('重试原确认',()=>approve(entry,entry.retryBody.mode==='six'),'main'))
+    return
+  }
+  if (r.solo_status==='done') {
+    info.append(button('查看已保存记录',edit,'soft'))
+    return
+  }
+  if (failed) info.append(div('inline-error',r.failure_reason||'无自动预标，可手动标点'))
+  const scope=six?'六点':dir?'仅方向':''
+  if (scope) info.append(small('本次确认 · '+scope))
+  const main=button(scope?actionLabel(six,draft):failed?'手动标点':'微调核对',scope?()=>approve(entry,six):edit,'main grow primary')
+  const action=div('flex approvals',main)
+  if (six && dir) action.append(button('仅确认方向',()=>approve(entry,false),'soft'))
+  info.append(action)
+  if (!failed) {
+    const flipH=button('头尾反',()=>adjust(entry,true),'swapH',!canEdit || !entry.media || !visible(points[0]) || !visible(points[1]))
+    const flipB=button('背腹反',()=>adjust(entry,false),'swapB',!canEdit || !entry.media || (!visible(points[2]) && !visible(points[8])))
+    info.append(div('actions',flipH,flipB,button('微调',edit,'soft')))
+  }
+  const extra=div('ops note')
+  if (failed && session.real) extra.append(button('重试',()=>retry(entry),'soft',!canEdit))
+  extra.append(button('暂跳过',()=>single(entry,'hold'),'',!canEdit),button('排除',()=>single(entry,'excluded'),'',!canEdit))
+  if (draft) extra.append(button('撤销修正',()=>{drafts.delete(idOf(r));entry.actions=0;redraw(entry)},'bare'),button('存草稿',()=>single(entry,'save_draft'),'soft',!canEdit))
+  info.append(extra)
+}
+function currentCard() {
+  const inView=entry=>{
+    const box=entry.photo.getBoundingClientRect()
+    return box.width>0 && box.top>=0 && box.bottom<=innerHeight && entry.preview.getBoundingClientRect().bottom<=innerHeight
+  }
+  if (active && inView(active)) return active
+  return [...rendered.values()].find(e=>inView(e) && e.r.solo_status!=='done')
+}
+function bindSolo() {
+  const undo=button('已保存 · 撤销',()=>undoLast.run(),'soft')
+  undo.hidden=true
+  undo.id='soloUndo'
+  $('main').append(undo)
+  window.addEventListener('keydown',event=>{
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') ||
+        event.target.matches('input,select,textarea,[contenteditable]')) return
+    const target={Enter:'.primary',h:'.swapH',H:'.swapH',b:'.swapB',B:'.swapB'}[event.key]
+    if (!target || event.defaultPrevented) return
+    if (event.key==='Enter' && event.target.closest('button') && !event.target.closest('.primary')) return
+    if (event.target.closest('button,a') && !event.target.closest('.card')) return
+    event.preventDefault()
+    if (busy || event.repeat) return
+    const entry=currentCard()
+    if (entry) entry.row.querySelector(target)?.click()
+  })
+  let polling=false
+  const timer=setInterval(async()=>{
+    if (polling || stopped || openRow || busy || document.hidden) return
+    polling=true
+    try {
+      await refresh()
+      progress()
+      if (!rows.length && query.get('solo_status')==='todo' && session.counts.todo) await load(offset)
+      for (const entry of rendered.values()) {
+        if (!entry.awaiting || selected.has(idOf(entry.r)) || drafts.has(idOf(entry.r))) continue
+        const item=await request('/instances/'+enc(entry.r.id))
+        if (item.solo_status!=='failed' && entry.card.isConnected && !openRow && !busy) {
+          entry.awaiting=false
+          updated(item)
+        }
+      }
+    } catch(e) {error(e)}
+    finally {polling=false}
+  },10000)
+  window.addEventListener('pagehide',()=>clearInterval(timer))
+  window.addEventListener('fp-restricted',()=>{
+    if (!session.real) return
+    stopped=true
+    lazy.disconnect()
+    for (const entry of rendered.values()) {
+      entry.controller?.abort()
+      entry.media?.close()
+      entry.media=null
+      entry.photo.width=entry.preview.width=1
+    }
+    selected.clear()
+    updateSelection()
+  })
+  window.addEventListener('fp-restored',()=>{
+    stopped=false
+    for (const entry of rendered.values()) lazy.observe(entry.card)
+  })
+  window.addEventListener('fp-signout',()=>{
+    stopped=true
+    drafts.clear()
+    if (openRow) discardEditor()
+    release()
+    $('main').replaceChildren()
+  })
 }

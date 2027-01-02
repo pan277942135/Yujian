@@ -1,3 +1,4 @@
+import {eligible,confirmation,actionLabel} from './solo.js'
 import {$,h,div,small,states,session,copy,reason,enc,ask,version,request,writable,error} from './common.js'
 import {names,core,suggested,visible,confirmed,initial,orientation,flip,clamp,paint,preview,loadMedia} from './paint.js'
 
@@ -14,6 +15,9 @@ export const edited = () => current && (current.dirty || current.strokes.length 
 const message = str => $('message').textContent=str
 const slots = e => e.mode==='six' ? core : core.slice(0,3)
 const editable = e => writable() && !!e.r.assignment_id && !e.r.locked
+function quick(e) {
+  return e.media?.mask && !e.candidate && !e.hidden && e.zoom===1 && eligible(e.r,e.points,e.mode==='six')
+}
 function controls(e) {
   const {r,points,slot,dirty,strokes,pending}=e
   const readonly=!editable(e)
@@ -33,9 +37,10 @@ function controls(e) {
   $('three').className=e.mode==='three'?'dark':''
   $('six').className=e.mode==='six'?'dark':''
   $('approveE').textContent=e.mode==='six'?'确认六点并继续':'确认三点并继续'
-  $('maskTools').hidden=r.batch_mode==='blind' || r.blind || readonly
+  if (quick(e)) $('approveE').textContent=actionLabel(e.mode==='six',dirty)
+  $('maskTools').hidden=(r.solo && !r.mask) || r.batch_mode==='blind' || r.blind || readonly
   $('candidate').hidden=$('reset').hidden=r.blind || !r.prediction
-  $('edView').hidden=r.blind
+  $('edView').hidden=r.blind || (r.solo && !r.mask)
   $('edView').disabled=!e.media?.mask
   $('pan').disabled=e.zoom===1
   for (const id of ['pan','brush','rubber']) $(id).className=e.tool===id?'dark':''
@@ -58,6 +63,12 @@ function controls(e) {
   $('flipB').disabled ||= !visible(points[2]) && !visible(points[8])
   $('approveE').disabled ||= !e.media || !!e.candidate
   $('partial').disabled ||= !e.media || !!e.candidate
+  $('returnUndo').hidden=!r.solo || !e.undoLast?.available()
+  $('returnUndo').disabled=!!pending || dirty || !!strokes.length
+  if (e.retryBody) {
+    $('approveE').textContent='重试原确认'
+    for (const id of ['last','next','three','six','candidate','brush','rubber','flipH','flipB','undoE','reset','issue','vis','occ','missing','erase','draft','defer','reject','partial']) $(id).disabled=true
+  }
   $('issue').value=e.issue
   Array.from($('pt').children).forEach((b,i)=>{
     const q=points[i]
@@ -93,6 +104,7 @@ function advance(e) {
   focusSlot(e,next ?? e.slot)
 }
 function remember(e) {
+  e.operations++
   e.undo.push(copy({points:e.points,issue:e.issue,slot:e.slot,dirty:e.dirty}))
   if (e.undo.length>60) e.undo.shift()
   e.dirty=true
@@ -110,7 +122,7 @@ function undo(e) {
 }
 function swap(e,head) {
   remember(e)
-  flip(e.points,head)
+  flip(e.points,head,e.r.solo)
   if (!head && !e.points[2]) {
     focusSlot(e,2)
     message('另一侧缺少已核坐标，请重新指定背侧')
@@ -148,7 +160,7 @@ function move(e,event) {
 }
 canvas.onpointerdown=event=>{
   const e=current
-  if (!e || !e.map || e.pending || e.drag || !event.isPrimary || event.button!==0 || (!editable(e) && e.tool!=='pan')) return
+  if (!e || !e.map || e.retryBody || e.pending || e.drag || !event.isPrimary || event.button!==0 || (!editable(e) && e.tool!=='pan')) return
   const {x,y,a,b}=pointer(e,event)
   if (e.tool!=='pan' && (x<0 || y<0 || x>1 || y>1)) return
   canvas.setPointerCapture(event.pointerId)
@@ -180,6 +192,7 @@ async function fetchMedia(e) {
     const media=await loadMedia(e.r,true,c.signal)
     if (current!==e || e.controller!==c) {media.close();return}
     e.media=media
+    e.started=performance.now()
     message(media.warning||'')
     render(e)
   } catch(err) {
@@ -193,7 +206,7 @@ async function fetchMedia(e) {
 export function openEditor(row,handlers) {
   current?.media?.close()
   current?.controller.abort()
-  const e=current={r:row,...handlers,edit:true,points:handlers.dirty ? copy(row.points) : initial(row),slot:0,issue:row.reason||'',mode:row.blind?'six':(row.mode || 'three'),
+  const e=current={r:row,operations:0,...handlers,edit:true,points:handlers.dirty ? copy(row.points) : initial(row),slot:0,issue:row.reason||'',mode:row.blind || (row.solo && row.can_six && !handlers.dirty)?'six':(row.mode || 'three'),
     controller:new AbortController(),strokes:[],strokeStarts:[],undo:[],tool:'',layer:'photo',zoom:1,anchor:[.5,.5],hidden:false,dirty:!!handlers.dirty}
   if (e.issue && !Array.from($('issue').options).some(o=>o.value===e.issue)) $('issue').add(new Option(e.issue,e.issue))
   $('maskTools').open=$('history').open=false
@@ -220,13 +233,19 @@ async function leave(e,step) {
 }
 async function save(e,action) {
   if (e.pending || e.drag || !editable(e)) return
+  if (e.retryBody && action!=='submit') return message('上次请求未确认，请先重试原确认')
   if (e.strokes.length) return message('请先保存或取消蒙版笔迹')
   let note=e.issue
   if (action==='excluded' || action==='hold') {
     note=await reason(action==='excluded'?'排除原因':'待定原因',issues)
     if (!note) return
   }
-  if (action==='submit' || action==='partial') {
+  const assisted=action==='submit' && quick(e)
+  if (action==='submit' && e.r.solo && (e.hidden || e.zoom!==1)) {
+    e.hidden=false;e.zoom=1;e.anchor=[.5,.5];render(e)
+    return message('已显示全部点位，请核对后再确认')
+  }
+  if ((action==='submit' && !assisted) || action==='partial') {
     const missing=slots(e).find(i=>!confirmed(e.points[i]))
     if (missing!==undefined) {
       focusSlot(e,missing)
@@ -238,23 +257,32 @@ async function save(e,action) {
       if (g.angle==null) return message(g.text+'，可保存部分')
     }
   }
-  const payload={...version(e.r),action,mode:e.mode,points:e.points.map(p=>confirmed(p)?p:null),reason:note}
+  const payload=e.retryBody || (assisted?confirmation(e.r,e.points,e.mode==='six',e.started,e.operations):{...version(e.r),action,mode:e.mode,points:e.points.map(p=>confirmed(p)?p:null),reason:note})
+  if (e.r.solo && !assisted && !e.retryBody) {
+    payload.elapsed_ms=Math.min(86400000,Math.round(performance.now()-(e.started||performance.now())))
+    payload.operations=e.operations+1
+  }
   e.pending=true
   controls(e)
   try {
     const item=await request('/assignments/'+enc(e.r.assignment_id)+'/revisions',payload)
     if (current!==e) return
+    e.retryBody=null
     e.r=item
     e.issue=note
     e.undo=[]
     e.dirty=false
-    e.updated(item)
+    e.updated(item,action)
     message('已保存 · '+(states[item.status]||item.status)+' · v'+item.revision)
     if (action!=='save_draft') {
+      if (item.solo && e.advanceSolo) return await e.advanceSolo(item)
       if (e.has(1)) await e.navigate(1)
       else e.exit(true)
     }
-  } catch(err) {error(err)}
+  } catch(err) {
+    if (assisted && (!err.status || err.status>=500) && payload.base_revision===e.r.revision) e.retryBody=payload
+    error(err)
+  }
   finally {e.pending=false;render(e)}
 }
 async function saveMask(e) {
@@ -265,10 +293,11 @@ async function saveMask(e) {
   try {
     const item=await request('/instances/'+enc(e.r.id)+'/masks',{mask_version:e.r.mask_version,strokes:e.strokes})
     e.updated(item)
-    openEditor(item,{has:e.has,navigate:e.navigate,exit:e.exit,updated:e.updated})
+    openEditor(item,{advanceSolo:e.advanceSolo,undoLast:e.undoLast,has:e.has,navigate:e.navigate,exit:e.exit,updated:e.updated})
   } finally {e.pending=false;render(e)}
 }
 const events={
+  returnUndo:e=>e.undoLast.run(),
   closeE:e=>leave(e,0),last:e=>leave(e,-1),next:e=>leave(e,1),
   three:e=>{e.mode='three';focusSlot(e,0)},six:e=>{e.mode='six';focusSlot(e,0)},
   hide:e=>{e.hidden=!e.hidden;render(e)},
@@ -328,7 +357,7 @@ canvas.setAttribute('aria-label','原图点位编辑')
 editor.oncancel=ev=>{ev.preventDefault();$('closeE').click()}
 editor.onkeydown=ev=>{
   const e=current
-  if (!e || e.pending || e.drag || ev.isComposing || ev.keyCode===229 || ev.target.matches('input,select,textarea,[contenteditable]') || $('sheet').open || $('batchDialog').open) return
+  if (!e || e.pending || e.drag || (e.retryBody && ev.key!=='Enter') || ev.isComposing || ev.keyCode===229 || ev.target.matches('input,select,textarea,[contenteditable]') || $('sheet').open || $('batchDialog').open) return
   if (ev.key==='Enter' && ev.repeat) {ev.preventDefault();return}
   if (ev.repeat && !ev.key.startsWith('Arrow')) return
   if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase()==='z') {ev.preventDefault();$('undoE').click();return}
@@ -348,4 +377,17 @@ editor.onkeydown=ev=>{
   }
 }
 new ResizeObserver(()=>{if(current) draw(current)}).observe(canvas)
+window.addEventListener('fp-restricted',()=>{
+  if (!current || !session.real) return
+  current.controller.abort()
+  current.media?.close()
+  current.media=null
+  canvas.width=$('zoomPreview').width=1
+  $('log').replaceChildren()
+})
+window.addEventListener('fp-restored',()=>{
+  if (!current) return
+  current.controller=new AbortController()
+  fetchMedia(current)
+})
 window.addEventListener('beforeunload',event=>{if (edited()) {event.preventDefault();event.returnValue=''}})

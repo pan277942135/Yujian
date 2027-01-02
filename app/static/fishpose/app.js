@@ -47,9 +47,56 @@ function home() {
   $('main').append(metrics,pane,div('pane',small('成功预标只代表有候选。方向、六点与裁决分别统计。审核仅写入独立姿态库，不改原图或审核框。')))
 }
 
+const channel=window.BroadcastChannel?new BroadcastChannel('fishpose-session'):null
+if (channel) channel.onmessage=event=>{
+  if (event.data==='logout' && session.real) {
+    window.dispatchEvent(new Event('fp-signout'))
+    location.replace('/login')
+  }
+}
+const lock=h('dialog','')
+document.querySelector('.fp').append(lock)
+lock.oncancel=e=>e.preventDefault()
+window.addEventListener('fp-restricted',event=>{
+  if (!session.real || lock.open) return
+  if (event.detail!==401) window.dispatchEvent(new Event('fp-signout'))
+  const login=Object.assign(h('a','','重新登录'),{href:'/login',target:'_blank',rel:'noopener'})
+  const retry=button('恢复本页',async()=>{
+    try {
+      await refresh()
+      window.dispatchEvent(new Event('fp-restored'))
+      lock.close()
+    } catch(err) { lock.querySelector('p').textContent=err.message }
+  },'main')
+  lock.replaceChildren(h('h2','','预览已锁定'),h('p','',event.detail===401?
+    '会话已过期，请在新标签页使用原账号登录后恢复。':'权限或任务发生变化，已清空预览，请重新载入。'),
+    div('flex',login,event.detail===401?retry:button('重新载入',()=>location.reload())))
+  lock.showModal()
+})
 async function start() {
-  if (page==='training') return title('本阶段未开放训练','当前仅支持姿态审核、规则比对与独立数据集管理。')
   await refresh()
+  if (session.solo) {
+    document.querySelector('.fp').classList.add('solo')
+    for (const a of Array.from($('tabs').children)) {
+      if (['samples','prelabel','cases','training'].includes(a.pathname.split('/').pop())) a.remove()
+    }
+    $('help').querySelector('p:last-of-type').textContent='本人快审只针对获准开发样本，建议正确可直接确认。暂跳过不会计为完成，分离异常可手标。'
+    $('issue').querySelector('option:last-child').remove()
+    if (session.real) $('how').after(button('注销',async()=>{
+      if (document.querySelector('.fp .card.unsaved') && !confirm('注销将清空本页未保存的调整，确定退出？')) return
+      await request('/logout',{})
+      channel?.postMessage('logout')
+      window.dispatchEvent(new Event('fp-signout'))
+      location.replace('/login')
+    },'bare'))
+    revealActive()
+    if (!page || ['overview','samples','prelabel','cases'].includes(page)) {
+      const {metrics}=await import('./solo.js')
+      $('main').replaceChildren(metrics())
+      return
+    }
+  }
+  if (page==='training') return title('本阶段未开放训练','当前仅支持姿态审核、规则比对与独立数据集管理。')
   if (session.readonly) notice('当前为只读模式，无法修改标注或启动任务。')
   if (!page || page==='overview') return home()
   if (page==='review' || page==='samples') {

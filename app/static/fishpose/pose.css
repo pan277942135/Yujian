@@ -249,3 +249,22 @@ body.fp-shell{margin:0;background:#f4f7f7}
  .fp .fields select{font-size:12px;padding:6px}
  .fp #cards{margin-top:9px}
 }
+.fp.solo #soloUndo{position:fixed;right:20px;bottom:max(18px,env(safe-area-inset-bottom));z-index:5;border:1px solid #5cc8a9;box-shadow:0 4px 20px #09483b36}
+.fp.solo .current{outline:2px solid #087b70;outline-offset:1px}
+.fp.solo .card{scroll-margin-block:40px}
+.fp.solo .primary{min-height:44px}
+.fp.solo .card .approvals{display:flex;flex-wrap:wrap}
+.fp.solo .card .approvals button{padding-inline:8px}
+.fp.solo .card .ops{flex-wrap:wrap}
+.fp.solo .card .subtle{white-space:normal;overflow-wrap:anywhere}
+.fp.solo .card details{font-size:12px;max-width:100%}
+.fp.solo .card summary{cursor:pointer;color:#477371}
+.fp.solo #approveE{min-height:44px}
+.fp.solo .dfoot{flex-wrap:wrap}
+.fp.solo .wrap{padding-bottom:75px}
+@media(max-width:660px){
+ .fp.solo .primary{font-size:15px}
+ .fp.solo #soloUndo{right:9px;bottom:max(6px,env(safe-area-inset-bottom))}
+ .fp.solo .dfoot .flex{flex-wrap:wrap}
+ .fp.solo .card .photo{height:clamp(178px,30dvh,300px)}
+}

@@ -14,13 +14,40 @@ SELECT a.id AS image_asset_id,a.batch_id,a.image_id,a.review_status,
 FROM public.image_assets a LEFT JOIN public.batch_crop_reviews b ON a.id=b.image_asset_id
 WHERE b.id = ANY(%s)
 """
-QUERY = COMMON+" OR (a.review_status='approved' AND trim(a.truth_species)='鳜鱼') ORDER BY a.id"
-TARGETED = COMMON.replace("SELECT a.id","SELECT a.updated_at AS review_updated,b.updated_at AS box_updated,a.object_name AS original_name,a.id",1)
+QUERY = (
+    COMMON
+    + " OR (a.review_status='approved' AND trim(a.truth_species)='鳜鱼') ORDER BY a.id"
+)
+TARGETED = COMMON.replace(
+    "SELECT a.id",
+    "SELECT a.updated_at AS review_updated,b.updated_at AS box_updated,a.object_name AS original_name,a.id",
+    1,
+)
 REQUIRED = {
- "image_assets":set("id batch_id image_id truth_species review_status training_eligible duplicate_of_image_asset_id group_id updated_at object_name".split()),
- "batch_crop_reviews":set("id image_asset_id batch_id image_id status accepted_bbox_json species_name species_key updated_at".split()),
+    "image_assets": {
+        "id",
+        "batch_id",
+        "image_id",
+        "truth_species",
+        "review_status",
+        "training_eligible",
+        "duplicate_of_image_asset_id",
+        "group_id",
+        "updated_at",
+        "object_name",
+    },
+    "batch_crop_reviews": {
+        "id",
+        "image_asset_id",
+        "batch_id",
+        "image_id",
+        "status",
+        "accepted_bbox_json",
+        "species_name",
+        "species_key",
+        "updated_at",
+    },
 }
-
 
 
 def registry_projection(pool, *, targeted=False):
@@ -49,12 +76,14 @@ def registry_projection(pool, *, targeted=False):
         moment = conn.execute("SELECT CURRENT_TIMESTAMP AS sampled_at").fetchone()[
             "sampled_at"
         ]
-        columns=conn.execute("""SELECT table_name,column_name FROM information_schema.columns
+        columns = conn.execute("""SELECT table_name,column_name FROM information_schema.columns
           WHERE table_schema='public' AND table_name IN ('image_assets','batch_crop_reviews')""").fetchall()
-        for table,required in REQUIRED.items():
-            if not required.issubset({r["column_name"] for r in columns if r["table_name"]==table}):
+        for table, required in REQUIRED.items():
+            if not required.issubset(
+                {r["column_name"] for r in columns if r["table_name"] == table}
+            ):
                 raise ValueError("Read-only projection schema unavailable")
-        query=TARGETED if targeted else QUERY
+        query = TARGETED if targeted else QUERY
         rows = conn.execute(
             query, ([int(x["source_review_id"]) for x in pool],)
         ).fetchall()

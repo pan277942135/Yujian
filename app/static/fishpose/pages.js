@@ -66,7 +66,7 @@ export function prelabel() {
 
 const family = {complete:'六点完整',partial:'部分标注'}
 export function datasets() {
-  title('独立姿态集合','仅冻结已确认且通过预检的姿态版本。三点方向与未决双标不进入完整集。')
+  title('独立姿态集合',session.solo?'本轮仅开放预检，冻结、导出和训练均关闭。':'仅冻结已确认且通过预检的姿态版本。三点方向与未决双标不进入完整集。')
   const name=Object.assign(h('input'),{maxLength:80,placeholder:'版本名称'})
   const kind=select('集合类型',Object.entries(family),'complete')
   const batch=select('审核批次',[['','全部可用批次'],...batchList(session.batches)])
@@ -79,9 +79,9 @@ export function datasets() {
     const data=await request('/datasets/preflight',params)
     if (JSON.stringify(params)!==JSON.stringify(args())) return
     checked=data
-    result.replaceChildren(h('b','','符合条件 '+data.count+' 个实例'),small('　摘要 '+data.digest.slice(0,12)),...data.issues.map(x=>div('reasons',String(x))))
+    result.replaceChildren(h('b','','符合条件 '+data.count+' 个实例'),data.digest?small('　摘要 '+data.digest.slice(0,12)):null,...data.issues.map(x=>div('reasons',String(x))))
     freeze.disabled=!admin() || !data.count || !!data.issues.length
-  },'soft',!admin())
+  },'soft',session.solo?!writable():!admin())
   const freeze=button('冻结新版本',async()=>{
     if (!checked || !await ask('冻结 '+name.value+'？','确认冻结 '+checked.count+' 个实例。冻结后不可覆盖旧版本。')) return
     await request('/datasets/freeze',{...args(),confirm:true,digest:checked.digest})
@@ -93,6 +93,7 @@ export function datasets() {
   function clear() {checked=null;result.textContent='参数已变动，请重新预检。';freeze.disabled=true}
   name.oninput=kind.onchange=batch.onchange=clear
   $('main').append(div('pane',div('flex fields',name,kind,batch,check,freeze),result),history)
+  if (session.solo) {freeze.remove();history.remove();return}
   function draw() {
     const rows=session.datasets.map(d=>{
       const buttons=div('ops')

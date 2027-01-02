@@ -97,6 +97,7 @@ export function reason(label,choices) {
   })
 }
 export function httpError(status, detail) {
+  if (session.solo && [401,403,404].includes(status)) window.dispatchEvent(new CustomEvent('fp-restricted',{detail:status}))
   const messages={401:'登录已过期，请在新标签页登录后再重试',403:'当前身份没有此操作权限',404:'任务不存在或已撤回',409:'版本已变化，请保留当前修改并重新核对',422:'数据无法通过校验，请检查点位和版本'}
   const fallback = messages[status] || '请求失败，稍后重试'
   const msg = typeof detail==='string' && detail!==fallback ? fallback+' · '+detail : fallback
@@ -108,7 +109,7 @@ export async function request(path,body,signal) {
   const opts={cache:'no-store',headers,signal,redirect:'error'}
   let key
   if (body!==undefined) {
-    if (!writable()) throw new Error('当前只读，无法修改')
+    if (!writable() && path!=='/logout') throw new Error('当前只读，无法修改')
     opts.method='POST'
     opts.body=JSON.stringify(body)
     key=path+'\n'+opts.body
@@ -118,7 +119,7 @@ export async function request(path,body,signal) {
   let res,data
   try {
     res=await fetch(api+path,opts)
-    data=await res.json()
+    data=res.status===204?{}:await res.json()
   } catch(e) {
     if (e.name==='AbortError') throw e
     throw new Error('请求未确认，请检查登录和网络，再重试原操作')
@@ -129,7 +130,10 @@ export async function request(path,body,signal) {
 }
 export async function refresh() {
   const s=await request('/summary')
-  if (session.actor && s.actor!==session.actor) throw new Error('账号已切换，请重新载入页面')
+  if (session.actor && (s.actor!==session.actor || s.real!==session.real || s.role!==session.role)) {
+    window.dispatchEvent(new Event('fp-signout'))
+    throw new Error('身份已变化，请重新载入页面')
+  }
   Object.assign(session,s)
-  $('identity').textContent=[s.source_mode==='fixture'?'合成练习 · 隔离环境':'只读来源',s.actor,s.readonly?'只读':''].filter(Boolean).join(' · ')
+  $('identity').textContent=[s.real?'真实开发图 · 本人快审':s.source_mode==='fixture'?'合成练习 · 隔离环境':'只读来源',s.actor,s.solo?s.role:'',s.readonly?'只读':''].filter(Boolean).join(' · ')
 }

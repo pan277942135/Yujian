@@ -7,7 +7,7 @@ import os
 import re
 import stat
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -41,7 +41,8 @@ def _private(name):
         or p.parent.stat().st_mode & 0o077
     ):
         raise PermissionError("private_location")
-    with p.open(
+    with open(
+        p,
         "rb",
         opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK),
     ) as f:
@@ -58,11 +59,11 @@ def _private(name):
 
 
 def _stamp(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def _valid(r, subject, grant):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if not (
         grant["authorized_reviewer_ref"] == subject
         and grant["review_policy"] == POLICY
@@ -187,18 +188,23 @@ def _head(bucket, r):
 def _choice(rows):
     """Fixed quota first, then fill missing scenes. Never overfill 20 or repeat a group."""
     from scripts.fishpose.audit import Components
-    closure=Components()
-    for _,r,g in rows:
-        links=[("historical",r["group"]),("approved",g["source_group"])]
-        for kind in ("upright_pixels","aliases","event","frames","reviewed_near"):
-            links.extend((kind,token) for token in g.get(kind,[]) if isinstance(token,str) and token.strip())
-        closure.connect(r["sha"],links)
+
+    closure = Components()
+    for _, r, g in rows:
+        links = [("historical", r["group"]), ("approved", g["source_group"])]
+        for kind in ("upright_pixels", "aliases", "event", "frames", "reviewed_near"):
+            links.extend(
+                (kind, token)
+                for token in g.get(kind, [])
+                if isinstance(token, str) and token.strip()
+            )
+        closure.connect(r["sha"], links)
     seen = set()
     selected = []
     counts = Counter()
 
     def take(item):
-        rec, r, g = item
+        _rec, r, g = item
         keys = {
             ("origin", closure.find(r["sha"])),
             ("group", r["group"]),
@@ -273,11 +279,16 @@ def _authorized(subject):
         live = _live([r for r, g in pairs])
         bucket = _bucket()
         from scripts.fishpose.audit_fetch import FIXED
-        expected={FIXED[k] for k in ("pool.csv","manifest.csv","bootstrap_manifest.json")}
-        if set(catalog["pins"])!=expected:return []
-        for name,gen in catalog["pins"].items():
-            head=bucket.get_blob(name,timeout=5,retry=None)
-            if head is None or str(head.generation)!=gen:return []
+
+        expected = {
+            FIXED[k] for k in ("pool.csv", "manifest.csv", "bootstrap_manifest.json")
+        }
+        if set(catalog["pins"]) != expected:
+            return []
+        for name, gen in catalog["pins"].items():
+            head = bucket.get_blob(name, timeout=5, retry=None)
+            if head is None or str(head.generation) != gen:
+                return []
         rows = []
         for r, g in pairs:
             db = live.get(r["source_review_id"])
@@ -309,9 +320,10 @@ def _authorized(subject):
                 _subject=subject,
             )
             rows.append((rec, r, g))
-        if grants!=_private("FISHPOSE_ACCESS_FILE"):return []
+        if grants != _private("FISHPOSE_ACCESS_FILE"):
+            return []
         return _choice(rows)
-    except Exception:
+    except Exception:  # noqa: BLE001
         # No client-visible paths, account names or registry error details. No stale cache fallback.
         return []
 

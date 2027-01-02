@@ -17,7 +17,7 @@ export function suggested(r) {
 export function initial(r) {
   return suggested(r).map((p,i)=>copy(r.points?.[i] ?? (r.revision && r.status!=='pending' ? null : p)))
 }
-export function flip(points,head) {
+export function flip(points,head,solo=false) {
   if (head) {
     if (!visible(points[0]) || !visible(points[1])) throw new Error('请先定位吻端和尾端')
     ;[points[0],points[1]]=[points[1],points[0]]
@@ -25,8 +25,9 @@ export function flip(points,head) {
     points[0].reviewed=points[1].reviewed=true
   } else {
     const back=points[2],belly=points[8]
-    points[2]=belly?.v===2 && confirmed(belly) ? belly : null
-    points[8]=back?.v===2 && confirmed(back) ? back : null
+    points[2]=belly?.v===2 && (solo || confirmed(belly)) ? belly : null
+    points[8]=back?.v===2 && (solo || confirmed(back)) ? back : null
+    if (solo) for (const i of [2,8]) if (points[i]) points[i].reviewed=true
     points[5]=points[7]=null
   }
 }
@@ -167,7 +168,35 @@ export function paint(canvas,r,media,points,options={}) {
   if (visible(points[0]) && visible(points[1])) {
     const [a,b,c]=points
     line(a,b,'white')
+    if (r.solo) {
+      const [u,v]=map.pos(a),[tx,ty]=map.pos(b)
+      g.save()
+      g.translate(u,v)
+      g.rotate(Math.atan2(v-ty,u-tx))
+      g.beginPath();g.moveTo(-17,-5);g.lineTo(-6,0);g.lineTo(-17,5)
+      g.strokeStyle='#102b35';g.lineWidth=4;g.stroke()
+      g.strokeStyle=colors[0];g.lineWidth=2;g.stroke()
+      g.restore()
+    }
     line({x:(a.x+b.x)/2,y:(a.y+b.y)/2,v:2},c,colors[2])
+  }
+  const labels=[]
+  const position=(u,v,width)=>{
+    for (const dy of [-10,3,-24,17,-38,32,-54]) {
+      for (const dx of (u<W/2?[10,-width-10]:[-width-10,10])) {
+        const x=u+dx,y=v+dy
+        if (x<0 || x+width>W || y<0 || y+20>H) continue
+        if (labels.some(([a,b])=>Math.abs(a-x)<width+1 && Math.abs(y-b)<21)) continue
+        if (points.some(p=>{
+          if (!visible(p)) return false
+          const [a,b]=map.pos(p)
+          return a>x-7 && a<x+width+7 && b>y-7 && b<y+27
+        })) continue
+        labels.push([x,y])
+        return [x,y]
+      }
+    }
+    return [Math.max(0,Math.min(W-width,u+10)),Math.max(0,Math.min(H-20,v-10))]
   }
   points.forEach((p,i)=>{
     if (!visible(p)) return
@@ -183,13 +212,13 @@ export function paint(canvas,r,media,points,options={}) {
       g.beginPath();g.arc(u,v,10,0,Math.PI*2)
       g.strokeStyle=p.v===1?'#ffc460':'white';g.stroke()
     }
-    if (i<3 || options.edit) {
-      const dx=Math.min(W-24,Math.max(2,u+(u<W/2?11:-33)))
-      const dy=Math.min(H-22,Math.max(2,v-10))
-      g.beginPath();g.roundRect(dx,dy,22,20,5)
+    if (i<3 || options.edit || (r.solo && core.includes(i))) {
+      const width=r.solo?32:22
+      const [dx,dy]=r.solo?position(u,v,width):[Math.min(W-24,Math.max(2,u+(u<W/2?11:-33))),Math.min(H-22,Math.max(2,v-10))]
+      g.beginPath();g.roundRect(dx,dy,width,20,5)
       g.fillStyle='#102b35ef';g.fill()
       g.fillStyle=colors[i];g.font='bold 12px system-ui';g.textAlign='center';g.textBaseline='middle'
-      g.fillText(names[i][0],dx+11,dy+10)
+      g.fillText(r.solo?names[i]:names[i][0],dx+width/2,dy+10)
     }
     g.restore()
   })
