@@ -1,0 +1,35 @@
+id,phase,module,criterion,status,sha,evidence,remaining,env,source_kind,observed_at_utc,scope,coverage,reason,evidence_id,command
+R36-01,A0,分支,基线三引用与差异记录,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,baseline.csv,无,both,R36A,2027-01-02T00:45:32Z,A0,按合同设计范围,见对应回执,R36-01,git show + report.py + review
+R36-02,A0,环境,无业务启动及无云变更证明,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,REPORT.md,无,both,R36A,2027-01-02T00:45:32Z,A0,按合同设计范围,见对应回执,R36-02,git show + report.py + review
+R36-03,A0,资源,校验和与离线用例,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,REPORT.md,无,both,R36A,2027-01-02T00:45:32Z,A0,按合同设计范围,见对应回执,R36-03,test_offline.py + test_report.py
+R36-04,A0,证据,私有路径权限和公开脱敏,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,REPORT.md,无,both,R36A,2027-01-02T00:45:32Z,A0,按合同设计范围,见对应回执,R36-04,test_offline.py + test_report.py
+R36-05,A1,身份,项目号和服务修订逐侧匹配,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,coverage.csv,无,both,R36A,2027-01-02T00:45:32Z,A1,按合同设计范围,见对应回执,R36-05,start.sh observe + traffic.py + mounts.py
+R36-06,A1,拓扑,服务到实例到库的实际绑定,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,topology.md,核实际连接与库名,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,核实际连接与库名,R36-06,start.sh observe + traffic.py + mounts.py
+R36-07,A1,数据库,结构权限及可见性差异,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,db-diff.csv,提供批准的结构聚合,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,提供批准的结构聚合,R36-07,start.sh observe + traffic.py + mounts.py
+R36-08,A1,数据库,历史25表及两写目标独立核对,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,db-diff.csv,核25+2实际同步,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,核25+2实际同步,R36-08,start.sh observe + traffic.py + mounts.py
+R36-09,A1,数据库,分叉与时间范围及有效鱼获,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,db-diff.csv,补同水位有效与删除统计,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,补同水位有效与删除统计,R36-09,start.sh observe + traffic.py + mounts.py
+R36-10,A1,桶,已有清单时间与桶归属,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,storage.csv,补桶归属,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,补桶归属,R36-10,start.sh observe + traffic.py + mounts.py
+R36-11,A1,桶,前缀与分页及历史版本范围,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,storage.csv,补版本和续页范围,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,补版本和续页范围,R36-11,start.sh observe + traffic.py + mounts.py
+R36-12,A1,桶,大小与重复候选及引用留存,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,storage.csv,核代次摘要与引用,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,核代次摘要与引用,R36-12,start.sh observe + traffic.py + mounts.py
+R36-13,A1,成本,账单口径及新增读取费控制,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,costs.csv,补同账期账单,both,R36A,2027-01-02T00:45:32Z,A1,PARTIAL,补同账期账单,R36-13,git show + report.py + review
+R36-14,A2,训练,原图和批次及去重组,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,datasets.csv,核实时批次映射,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核实时批次映射,R36-14,git show + report.py + review
+R36-15,A2,训练,人工框与候选框和冻结框,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,datasets.csv,核当前人工框及冻结链,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核当前人工框及冻结链,R36-15,git show + report.py + review
+R36-16,A2,训练,类别顺序与拆分泄漏及授权,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,datasets.csv,核类别顺序与许可,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核类别顺序与许可,R36-16,git show + report.py + review
+R36-17,A2,D1,复用D0.1结果且不触发任务,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,datasets.csv,无,both,R36A,2027-01-02T00:45:32Z,A2,按合同设计范围,见对应回执,R36-17,git show + report.py + review
+R36-18,A2,模型,运行制品和实际消费版本,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,models.csv,核运行和端包,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核运行和端包,R36-18,git show + report.py + review
+R36-19,A2,模型,评估黄金集与发布物对应,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,models.csv,核黄金集与制品,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核黄金集与制品,R36-19,git show + report.py + review
+R36-20,A2,鱼鉴,180格及动态鱼种差集,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,roles.csv,核新增停用鱼种,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核新增停用鱼种,R36-20,git show + report.py + review
+R36-21,A2,鱼鉴,68冲突逐项声明和证据,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,gaps.csv,核活动指针和代次,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核活动指针和代次,R36-21,git show + report.py + review
+R36-22,A2,鱼鉴,17生态候选与原图权属,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,gaps.csv,补生态原图权属,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,补生态原图权属,R36-22,git show + report.py + review
+R36-23,A2,鱼鉴,19未绑定和3歧义及45历史交集,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,history45.csv,补45项匿名映射,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,补45项匿名映射,R36-23,git show + report.py + review
+R36-24,A2,鱼鉴,双封面双透明用途对照,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,roles.csv,核左右朝向和同包用途,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核左右朝向和同包用途,R36-24,git show + report.py + review
+R36-25,A2,资产,20标准20动态90徽章及A02,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,assets.csv,核A02规则与版本,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核A02规则与版本,R36-25,git show + report.py + review
+R36-26,A2,资产,实验室成品与业务媒体隔离,BLOCKED,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,assets.csv,核实验成品真实引用,both,R36A,2027-01-02T00:45:32Z,A2,PARTIAL,核实验成品真实引用,R36-26,git show + report.py + review
+R36-27,A2,业务,身份隐私及数据单写边界,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,decision.csv,现场写权另验,both,R36A,2027-01-02T00:45:32Z,A2,按合同设计范围,见对应回执,R36-27,git show + report.py + review
+R36-28,A3,复用,新旧能力逐入口覆盖,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,capabilities.csv,逐入口运行权限另验,both,R36A,2027-01-02T00:45:32Z,A3,按合同设计范围,见对应回执,R36-28,git show + report.py + review
+R36-29,A3,方案,三案成本风险与推荐理由,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,ROADMAP.md,取得报价后重评,both,R36A,2027-01-02T00:45:32Z,A3,按合同设计范围,见对应回执,R36-29,git show + report.py + review
+R36-30,A3,方案,下线依赖与恢复演练前提,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,ROADMAP.md,另行演练,both,R36A,2027-01-02T00:45:32Z,A3,按合同设计范围,见对应回执,R36-30,git show + report.py + review
+R36-31,A3,方案,不重复训练及不建重复库,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,ROADMAP.md,不创建资源,both,R36A,2027-01-02T00:45:32Z,A3,按合同设计范围,见对应回执,R36-31,git show + report.py + review
+R36-32,A3,测试,缺权限截断与歧义负例,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,REPORT.md,见test_report.py,both,R36A,2027-01-02T00:45:32Z,A3,PARTIAL,见test_report.py,R36-32,test_offline.py + test_report.py
+R36-33,A3,回执,同版复测及证据链接,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,REPORT.md,无,both,R36A,2027-01-02T00:45:32Z,A3,按合同设计范围,见对应回执,R36-33,test_offline.py + test_report.py
+R36-34,A3,交付,仅本分支已推送且缺口集中列出,PASS,bd184a6e7ec5ab27c885e72c29584c68cd5d229e,REPORT.md,无,both,R36A,2027-01-02T00:45:32Z,A3,按合同设计范围,见对应回执,R36-34,git show + report.py + review
