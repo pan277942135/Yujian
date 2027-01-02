@@ -185,9 +185,40 @@ def main():
             p.locator("#draft:enabled").wait_for()
             saves.append((time.monotonic() - start) * 1000)
         print("save P95 ms", p95(saves), flush=True)
+        item = event.value.json()
         p.reload()
         p.locator("#approveE:enabled").wait_for()
         assert "草稿" in p.locator("#editState").inner_text()
+        # Reopen a persisted point, zoom around it and compare the drag with the
+        # server's authoritative normalized coordinates, using independent axes.
+        p.keyboard.press("1")
+        p.locator("#zoom").click()
+        canvas = p.locator("#editCanvas")
+        box = canvas.bounding_box()
+        width, height = canvas.evaluate("c=>[c.clientWidth,c.clientHeight]")
+        scale = min(width / item["width"], height / item["height"]) * 2
+        x, y = box["x"] + width / 2, box["y"] + height / 2
+        p.mouse.move(x, y)
+        p.mouse.down()
+        p.mouse.move(x + 11, y + 6, steps=3)
+        p.mouse.up()
+        with p.expect_response(lambda r: r.url.endswith("/revisions")) as drag:
+            p.locator("#draft").click()
+        assert drag.value.ok
+        p.reload()
+        p.locator("#approveE:enabled").wait_for()
+        after = p.request.get(
+            url + "/api/legacy/fishpose/instances/" + item["id"]
+        ).json()
+        err = max(
+            abs(
+                (after["points"][0][a] - item["points"][0][a]) * item[dim]
+                - delta / scale
+            )
+            for a, dim, delta in [("x", "width", 11), ("y", "height", 6)]
+        )
+        print("2x drag normalized readback error px", round(err, 4), flush=True)
+        assert err <= 1
         p.keyboard.press("Escape")
         p.locator("#editor").wait_for(state="hidden")
         p.locator("#selectAll").check()

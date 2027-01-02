@@ -1,6 +1,6 @@
 """Explicit review scopes; no inference path is allowed to sign a revision."""
 
-import os, hmac, time, statistics
+import os, hmac, statistics
 from app.secure import _configured_key
 from .geometry import require, CORE
 from .storage import dump
@@ -42,7 +42,7 @@ def decorate(item, data):
         "partial",
         "excluded",
     )
-    ready = item["safe"] and (
+    ready = (item["safe"] or item.get("individual_ready", False)) and (
         not item["revision"] or data.get("action") in ("undo", "undo_last")
     )
     six = ready and all(pred["points"][i] and pred["points"][i]["v"] == 2 for i in CORE)
@@ -54,7 +54,7 @@ def decorate(item, data):
         manual_only=not pred,
         can_direction=ready,
         can_six=six,
-        safe=ready,
+        safe=ready and item["safe"],
         display_token=token(item),
         failure_reason="" if pred else "暂无自动预标，可重试或手动标点",
         review_basis=data.get("review_basis"),
@@ -62,6 +62,15 @@ def decorate(item, data):
         elapsed_ms=data.get("elapsed_ms", 0),
         operations=data.get("operations", 0),
     )
+    if not pred:
+        item["failure_reason"] = {
+            "BLOCKED_ASSET": "分离运行时未就绪",
+            "IMAGE_UNAVAILABLE": "原图不可读",
+            "QUALITY_REJECTED": "分离质量未达标",
+            "POSE_UNAVAILABLE": "姿态预标失败",
+        }.get(item.get("job_reason"), item["failure_reason"])
+        if item.get("job_state") in ("queued", "running"):
+            item.update(solo_status="preparing", failure_reason="后台正在准备")
     if not item["mask_version"]:
         item.update(mask=None, mask_thumb=None)
 
@@ -89,9 +98,8 @@ def confirm(item, body, ps):
     for i in slots:
         require(ps[i] and ps[i]["v"] == 2, "点不可见")
         restored[i] = dict(ps[i], reviewed=True)
-    changed = delta(item, restored, slots)
     require(
-        item["can_six" if six else "can_direction"] or (changed and not six),
+        item["can_six" if six else "can_direction"],
         "不满足快捷确认条件",
     )
     return restored, "six" if six else "three"

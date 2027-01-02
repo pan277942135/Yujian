@@ -192,3 +192,52 @@ def test_lease_and_revocation(context, monkeypatch):
     with store.database() as db:
         assert db.execute("select state from fp_work").fetchone()[0] == "stale"
         assert db.execute("select count(*) from fp_prediction").fetchone()[0] == 0
+
+
+def test_unscored_box_single_only(context, monkeypatch):
+    if not engine.node_path():
+        pytest.skip("Requires Node")
+    c, records = context
+    mask = engine.fixture(0)[1]
+    monkeypatch.setattr(
+        android,
+        "segment",
+        lambda *_: (
+            mask,
+            dict(quality="UNSCORED", geometryPassed=True, safe=False, risks=[]),
+        ),
+    )
+    pilot.reconcile()
+    assert rows(c)[0]["solo_status"] == "preparing"
+    assert pilot.step()
+    (r,) = rows(c)
+    assert r["can_direction"] and r["confirmed_box_only"] and not r["safe"]
+    path = "/assignments/" + r["assignment_id"] + "/revisions"
+    c.get(r["media"])
+    c.get(r["mask"])
+    body = dict(
+        version(r),
+        action="confirm_direction",
+        displayed=[1, 2, 3],
+        points=r["prediction"]["points"][:3] + [None] * 6,
+    )
+    body["points"][0]["x"] += 0.001
+    result = post(c, path, body)
+    assert result["corrected"] and result["review_basis"] == "human_reviewed_assisted"
+    assert c.get(A + "/summary").json()["counts"]["corrected"] == 1
+
+
+def test_subject_rotation(context):
+    c, _ = context
+    profile = store.target().parent / "reviewer.json"
+    profile.write_text(
+        store.dump(auth.provision("different_subject", uuid.uuid4().hex))
+    )
+    assert c.get(A + "/summary").status_code == 401
+    for _ in range(6):
+        with pytest.raises(Exception) as e:
+            auth.login("invalid")
+        assert e.value.status_code == 401
+    with pytest.raises(Exception) as e:
+        auth.login("invalid")
+    assert e.value.status_code == 429

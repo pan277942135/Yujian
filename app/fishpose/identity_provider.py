@@ -110,7 +110,7 @@ def logout(token):
         db.execute("insert into audit(ts,action) values(?,'logout')", (time.time(),))
 
 
-def media_receipt(csrf, display, variant=None):
+def media_receipt(csrf, display, variant=None, *, mask=True):
     with closing(connect()) as db, db:
         if variant:
             db.execute(
@@ -127,7 +127,7 @@ def media_receipt(csrf, display, variant=None):
             }
             require(
                 variants.intersection({"thumb", "media"})
-                and variants.intersection({"mask", "mask_thumb"}),
+                and (not mask or variants.intersection({"mask", "mask_thumb"})),
                 "请先加载原图及蒙版",
                 409,
             )

@@ -103,11 +103,12 @@ def seed(db, n=48, actor="local"):
 QUERY = """select i.id,i.source as source_id,i.bbox,i.version instance_version,i.edge,i.multi,
  s.snapshot source,s.species,s.scene,s.split,s.width,s.height,s.group_key,s.permission,
  a.id assignment_id,a.batch,a.actor,a.status,a.revision,b.mode batch_mode,
- m.version mask_version,m.origin,p.id prediction_id,p.result,p.build,r.data,r.reason,
+ w.state job_state,w.reason job_reason,m.version mask_version,m.origin,p.id prediction_id,p.result,p.build,r.data,r.reason,
  r.mask old_mask,r.instance_version old_version,r.prediction old_prediction,
  c.state case_state,c.diffs,c.chosen
  from fp_assignment a join fp_instance i on a.instance=i.id join fp_source s on s.id=i.source
  join fp_snapshot z on z.id=s.snapshot join fp_batch b on b.id=a.batch
+ left join fp_work w on w.instance=i.id
  left join fp_case c on c.batch=b.id and c.instance=i.id
  left join fp_mask m on m.instance=i.id and m.version=(select max(version) from fp_mask where instance=i.id)
  left join fp_prediction p on p.rowid=(select max(rowid) from fp_prediction where instance=i.id and version=i.version and mask=m.version)
@@ -189,6 +190,9 @@ def public(row):
         diffs=json.loads(item["diffs"] or "[]"),
         reason=item["reason"] or "",
     )
+    if item["origin"] == "confirmed_box":
+        item["confirmed_box_only"] = True
+        item["individual_ready"] = safe(dict(row, origin="magictouch"), pred)
     solo.decorate(item, data)
     for k in (
         "data",
@@ -259,6 +263,13 @@ def revise(db, actor, aid, body, key, undo=None):
         status, complete, geom = classify(
             action, mode, ps, reason, row["width"], row["height"], side(row)
         )
+    if (
+        item.get("solo")
+        and mode == "three"
+        and not undo
+        and status == "direction_reviewed"
+    ):
+        ps[3:] = item["points"][3:]
     rev = row["revision"] + 1
     data = dict(mode=mode, action=action, points=ps, complete=complete, geometry=geom)
     if item.get("solo"):

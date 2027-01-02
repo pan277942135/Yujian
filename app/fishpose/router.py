@@ -367,6 +367,21 @@ def write(db, who, path, b, key):
             ),
             "禁止覆盖服务端字段",
         )
+        if (
+            kind == "assignments"
+            and len(parts) == 3
+            and b.get("action") in ("submit", "partial")
+        ):
+            item = public(lookup(db, actor, parts[1]))
+            sessions.media_receipt(who[2], item["display_token"], mask=False)
+            require(item["solo_status"] != "done", "请先撤销旧确认", 409)
+        if path == "bulk":
+            require(
+                isinstance(b.get("items"), list)
+                and 0 < len(b["items"]) <= 24
+                and all(isinstance(x, dict) for x in b["items"]),
+                "批量范围无效",
+            )
         if path == "bulk" or b.get("action") in ("confirm_direction", "confirm_six"):
             for entry in b.get("items", []) if path == "bulk" else [b]:
                 sessions.media_receipt(who[2], entry.get("display_token", ""))
@@ -539,6 +554,8 @@ async def api_write(path: str, request: Request, background: BackgroundTasks):
             for cookie in (sessions.COOKIE, COOKIE_NAME):
                 response.delete_cookie(cookie)
             return response
+        if solo.real():
+            require(identity(request) == who, "登录已失效", 401)
         result = await run_in_threadpool(transact, who, path, body, key)
     except sqlite3.IntegrityError:
         raise HTTPException(409, "版本或任务冲突")

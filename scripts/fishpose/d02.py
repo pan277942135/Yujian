@@ -136,7 +136,37 @@ def build(path, baseline, bucket, live=False):
     if live:
         sampled, data = registry_projection(pool)
         status, _ = reconcile(pool, data)
-        summary["live_registry"] = {"sampled": sampled, "fields": status}
+        retained = {
+            (x["batch_id"], x["image_id"]) for x in pool if x["species_key"] == MANDARIN
+        }
+        excluded = set(
+            load(path / "execution_metadata.json")["apply"][
+                "newly_excluded_image_asset_ids"
+            ]
+        )
+        baseline_gui = retained | {
+            (x["batch_id"], x["image_id"])
+            for group in load(path / "cleanup_plan.json")["groups"]
+            for x in group["members"]
+            if x["review_status"] == "approved"
+            and x["truth_species"] == "鳜鱼"
+            and x["image_asset_id"] in excluded
+        }
+        current = {
+            (x["batch_id"], x["image_id"])
+            for x in data
+            if x["review_status"] == "approved"
+            and (x["truth_species"] or "").strip() == "鳜鱼"
+        }
+        status["approved_mandarin_join_rows"] = status["approved_mandarin"]
+        status["approved_mandarin"] = len(current)
+        summary["live_registry"] = {
+            "sampled": sampled,
+            "fields": status,
+            "added_since_historical": len(current - baseline_gui),
+            "removed_since_historical": len(baseline_gui - current),
+            "retained_no_longer_approved": len(retained - current),
+        }
     require(
         all(x[ORIGINAL].startswith("gs://" + bucket + "/raw/batches/") for x in pool),
         "original outside configured bucket",

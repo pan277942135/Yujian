@@ -74,6 +74,14 @@ def reconcile():
                 (r["id"], r["version"]),
             ).fetchone()
             if found:
+                # Recover after an unavailable projection. Never replace human work.
+                db.execute(
+                    """update fp_work set state='queued',task=?,attempt=0,lease=null
+                    where instance in (select i.id from fp_instance i join fp_assignment a on a.instance=i.id
+                      where i.source=? and a.revision=0 and not exists(select 1 from fp_mask m where m.instance=i.id))
+                    and (state='stale' or task!=?)""",
+                    (k, found[0], k),
+                )
                 valid.add(found[0])
                 continue
             source, i, aid = uid(), uid(), uid()
@@ -186,11 +194,16 @@ def step():
         work.putalpha(raw.getchannel("A").resize(work.size, Image.Resampling.NEAREST))
         evidence["frame"] = frame
         reason = "POSE_UNAVAILABLE"
+        pose_start = time.monotonic()
         result = engine.predict(work)
+        evidence["pose_ms"] = round(1000 * (time.monotonic() - pose_start))
         media, thumb = png(raw), png(raw, True)
         dump(evidence)
         reason = None
-    except Exception:
+    except Exception as exc:
+        if hasattr(exc, "evidence"):
+            evidence["rejection"] = exc.evidence
+            reason = "QUALITY_REJECTED"
         result = None
     finally:
         stop.set()
@@ -210,6 +223,12 @@ def step():
             state = "stale"
         elif result:
             origin = "magictouch" if details.get("safe") is True else "diagnostic"
+            if (
+                details.get("quality") == "UNSCORED"
+                and details.get("geometryPassed") is True
+                and details.get("risks") == []
+            ):
+                origin = "confirmed_box"
             db.execute(
                 "insert into fp_mask(instance,version,actor,strokes,data,thumb,origin) values(?,1,'worker','[]',?,?,?)",
                 (i, media, thumb, origin),

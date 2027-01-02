@@ -25,6 +25,7 @@ const safeToSelect=r=>session.solo && (view.value==='clean' || failedWrites.has(
 function label(r) {
   if (failures.has(idOf(r)) || failedWrites.has(idOf(r))) return '读取或提交失败'
   if (drafts.has(idOf(r))) return '未保存'
+  if (r.solo_status==='preparing') return '后台准备中'
   if (r.solo_status==='failed' && r.status==='hold') return '已跳过 · 分离异常'
   if (r.solo_status==='failed') return '分离异常'
   if (r.complete) return '六点完整'
@@ -200,7 +201,7 @@ function card(r) {
   const box=h('article','card',div('spread ctop',label,chip),photo,div('band',pv,caption),row)
   const entry={card:box,photo,caption,preview:pv,pick,chip,row,r}
   if (r.solo) {
-    entry.awaiting=r.solo_status==='failed' && session.real
+    entry.awaiting=r.solo_status==='preparing' && session.real
     box.addEventListener('pointerdown',()=>focusCard(entry,false))
     box.addEventListener('focusin',()=>focusCard(entry,false))
     label.prepend((offset+rows.indexOf(r)+1)+' · ')
@@ -543,6 +544,8 @@ function soloActions(entry,info,canEdit,draft) {
   const six=ready && eligible(r,points,true)
   const dir=ready && eligible(r,points,false)
   const failed=r.solo_status==='failed'
+  if (r.confirmed_box_only) info.append(small('人工确认框 · 无检测评分 · 仅单张审核'))
+  if (r.solo_status==='preparing') { info.append(small('正在取图及分离，请稍候')); return }
   if (entry.retryBody) {
     info.append(button('重试原确认',()=>approve(entry,entry.retryBody.mode==='six'),'main'))
     return
@@ -605,7 +608,7 @@ function bindSolo() {
       for (const entry of rendered.values()) {
         if (!entry.awaiting || selected.has(idOf(entry.r)) || drafts.has(idOf(entry.r))) continue
         const item=await request('/instances/'+enc(entry.r.id))
-        if (item.solo_status!=='failed' && entry.card.isConnected && !openRow && !busy) {
+        if (item.solo_status!=='preparing' && entry.card.isConnected && !openRow && !busy) {
           entry.awaiting=false
           updated(item)
         }
