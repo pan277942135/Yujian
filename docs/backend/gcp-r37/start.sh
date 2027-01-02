@@ -31,6 +31,16 @@ remote_branch() {
     exit "$rc"
   fi
 }
+fetch_tracking() {
+  # --local seeds origin/* from the seed's local heads, which can diverge from GitHub.
+  # Replace only this checkout's remote-tracking ref, never a working branch or remote head.
+  local repo_dir="$1" name="$2" ref="refs/remotes/origin/$2"
+  if git -C "$repo_dir" symbolic-ref -q "$ref" >/dev/null; then
+    echo "R37_STOP 非常规跟踪引用 $ref，已保留工作区" >&2
+    return 4
+  fi
+  git -C "$repo_dir" fetch --no-tags --no-recurse-submodules --refmap= origin "+refs/heads/$name:$ref"
+}
 prepare() {
   local dst="$1" repo="$2" branch="$3" base="$4" seed="$5" url tmp
   url="https://github.com/pan277942135/$repo.git"
@@ -47,9 +57,9 @@ prepare() {
       git clone --filter=blob:none --no-checkout --single-branch --branch "$base" "$url" "$tmp"
     fi
     step "$repo.fetch" "同步 main 和任务分支"
-    git -C "$tmp" fetch -q origin "refs/heads/main:refs/remotes/origin/main"
+    fetch_tracking "$tmp" "main"
     if remote_branch "$tmp" "$branch"; then
-      git -C "$tmp" fetch -q origin "refs/heads/$branch:refs/remotes/origin/$branch"
+      fetch_tracking "$tmp" "$branch"
       base="$branch"
     elif [[ "$base" != main ]]; then
       echo "无法取得统一后台分支"; exit 3
@@ -61,9 +71,9 @@ prepare() {
     origin_ok "$dst" "$repo" && [[ $(git -C "$dst" branch --show-current) == "$branch" ]] || {
       echo "已有目录归属不同，保留原工作区 $dst"; exit 4; }
     step "$repo.fetch" "复用已有目录，检查可快进提交"
-    git -C "$dst" fetch -q origin "refs/heads/main:refs/remotes/origin/main"
+    fetch_tracking "$dst" "main"
     if remote_branch "$dst" "$branch"; then
-      git -C "$dst" fetch -q origin "refs/heads/$branch:refs/remotes/origin/$branch"
+      fetch_tracking "$dst" "$branch"
       if [[ -z $(git -C "$dst" status --porcelain) ]] && git -C "$dst" merge-base --is-ancestor HEAD "origin/$branch"; then
         git -C "$dst" merge --ff-only -q "origin/$branch"
       else
