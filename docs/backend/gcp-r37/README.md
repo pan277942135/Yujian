@@ -3,7 +3,17 @@
 统一后台、鱼鉴、注册登录、跨设备同步共用一个执行任务。只运行下方一条命令。它从原 VM 的后端检出目录启动，在独立目录准备双仓、校验并导出完整 ZIP、初始化可续跑台账，然后进入 GCP Codex。无需下载和重新上传图片。
 
 ~~~bash
-cd ~/yujian-gcp-r3 && git fetch origin codex/unified-admin && bash <(git show FETCH_HEAD:docs/backend/gcp-r37/start.sh)
+(
+  set -e
+  cd ~/yujian-gcp-r3
+  git fetch origin codex/unified-admin
+  f=$(mktemp)
+  trap 'rm -f "$f"' EXIT
+  git cat-file blob FETCH_HEAD:docs/backend/gcp-r37/start.sh >"$f"
+  test -s "$f"
+  bash "$f"
+)
+echo "R37 退出码=$?"
 ~~~
 
 - [开发合同](CONTRACT.md) 定义唯一业务存储、工作顺序、账号迁移及发布一致性。执行入口为 [START.md](START.md)，部署和回退见 [RUNBOOK.md](RUNBOOK.md)。

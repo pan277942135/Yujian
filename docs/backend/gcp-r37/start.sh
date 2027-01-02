@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Run from a Yujian checkout. Separate repositories keep .git writes inside approved workspaces.
-set -euo pipefail
+set -Eeuo pipefail
 umask 077
+stage=INIT
+trap 'rc=$?; printf "R37_STOP stage=%s line=%s rc=%s\n" "$stage" "$LINENO" "$rc" >&2; exit "$rc"' ERR
+step() {
+  stage=$1
+  printf 'R37 %s  %s\n' "$1" "$2"
+}
+step INIT "启动双仓工作区，保留已有进度"
 P="$HOME/yujian-r37"
 E="$HOME/yujian-backend/evidence/gcp-r37"
 mkdir -p "$P" "$E"
@@ -13,32 +20,49 @@ origin_ok() {
   url=${url%.git}
   case "$url" in "https://github.com/pan277942135/$2"|"git@github.com:pan277942135/$2"|"ssh://git@github.com/pan277942135/$2") return 0;; *) return 1;; esac
 }
+remote_branch() {
+  local rc
+  if git -C "$1" ls-remote --exit-code origin "refs/heads/$2" >/dev/null; then
+    return 0
+  else
+    rc=$?
+    if [[ $rc == 2 ]]; then return 1; fi
+    echo "R37_STOP stage=$stage remote=$2 rc=$rc" >&2
+    exit "$rc"
+  fi
+}
 prepare() {
   local dst="$1" repo="$2" branch="$3" base="$4" seed="$5" url tmp
   url="https://github.com/pan277942135/$repo.git"
+  step "$repo.prepare" "$branch"
   if [[ ! -e "$dst" ]]; then
     tmp=$(mktemp -d "$P/.new.XXXXXX")
     if origin_ok "$seed" "$repo"; then
       url=$(git -C "$seed" remote get-url origin)
-      git clone -q --local --no-checkout "$seed" "$tmp"
+      step "$repo.clone" "复用本地对象"
+      git clone --local --no-checkout "$seed" "$tmp"
       git -C "$tmp" remote set-url origin "$url"
     else
-      git clone -q --filter=blob:none --no-checkout --single-branch --branch "$base" "$url" "$tmp"
+      step "$repo.clone" "从 GitHub 取得 $base"
+      git clone --filter=blob:none --no-checkout --single-branch --branch "$base" "$url" "$tmp"
     fi
+    step "$repo.fetch" "同步 main 和任务分支"
     git -C "$tmp" fetch -q origin "refs/heads/main:refs/remotes/origin/main"
-    if [[ "$branch" != main ]] && git -C "$tmp" ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+    if remote_branch "$tmp" "$branch"; then
       git -C "$tmp" fetch -q origin "refs/heads/$branch:refs/remotes/origin/$branch"
       base="$branch"
     elif [[ "$base" != main ]]; then
       echo "无法取得统一后台分支"; exit 3
     fi
-    git -C "$tmp" switch -q -C "$branch" --no-track "refs/remotes/origin/$base"
+    step "$repo.checkout" "检出 $branch，首次下载资源可能需要几分钟"
+    git -C "$tmp" switch -C "$branch" --no-track "refs/remotes/origin/$base"
     mv -T "$tmp" "$dst"
   else
     origin_ok "$dst" "$repo" && [[ $(git -C "$dst" branch --show-current) == "$branch" ]] || {
       echo "已有目录归属不同，保留原工作区 $dst"; exit 4; }
+    step "$repo.fetch" "复用已有目录，检查可快进提交"
     git -C "$dst" fetch -q origin "refs/heads/main:refs/remotes/origin/main"
-    if git -C "$dst" ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+    if remote_branch "$dst" "$branch"; then
       git -C "$dst" fetch -q origin "refs/heads/$branch:refs/remotes/origin/$branch"
       if [[ -z $(git -C "$dst" status --porcelain) ]] && git -C "$dst" merge-base --is-ancestor HEAD "origin/$branch"; then
         git -C "$dst" merge --ff-only -q "origin/$branch"
@@ -52,7 +76,12 @@ prepare "$P/backend" Yujian codex/unified-admin codex/unified-admin "$PWD"
 prepare "$P/android" Yujian_App_Aistudio codex/r37-mobile main "${ANDROID_ROOT:-$HOME/yujian/src}"
 cd "$P/backend"
 D=docs/backend/gcp-r37
-(cd "$D" && sha256sum --quiet -c SHA256SUMS && python3 -B kit.py check)
+step KIT "校验 R3.7 资源"
+cd "$D"
+sha256sum --quiet -c SHA256SUMS
+python3 -B kit.py check
+cd "$P/backend"
+step EVIDENCE "准备资源包和验收断点"
 export ANDROID_ROOT="$P/android" R37_EVIDENCE="$E"
 bundle="$E/Yujian_R37_Kit-$(git rev-parse --short=12 HEAD).zip"
 if [[ ! -s "$bundle" ]]; then
@@ -60,8 +89,12 @@ if [[ ! -s "$bundle" ]]; then
   mv "$bundle.tmp" "$bundle"
 fi
 python3 -B "$D/kit.py" init "$E"
-for d in "$PWD" "$ANDROID_ROOT"; do git -C "$d" log -1 --oneline; done
-if [[ "${R37_PREPARE_ONLY:-}" == 1 ]]; then exit 0; fi
+for d in "$PWD" "$ANDROID_ROOT"; do git -C "$d" --no-pager log -1 --oneline; done
+if [[ "${R37_PREPARE_ONLY:-}" == 1 ]]; then echo R37_PREPARE_ONLY_DONE; exit 0; fi
 if command -v yj-power >/dev/null; then yj-power heartbeat || true; fi
-exec codex --add-dir "$ANDROID_ROOT" --add-dir "$E" "$(cat "$D/START.md")
+step CODEX "即将启动 Codex，工作区 $PWD"
+command -v codex >/dev/null || { echo "R37_STOP 找不到 codex"; exit 127; }
+prompt=$(cat "$D/START.md")
+[[ -n "$prompt" ]] || { echo "R37_STOP START.md 为空"; exit 5; }
+exec codex --add-dir "$ANDROID_ROOT" --add-dir "$E" "$prompt
 合同目录 $D，当前目录为后端，Android 工作区 $ANDROID_ROOT，私有证据 $E。先读已有断点并直接实施，禁止清理其他任务。"
