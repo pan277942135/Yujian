@@ -25,6 +25,9 @@ remote="$HOME/Yujian_App_Aistudio.git"
 git clone -q "file://$remote" "$ANDROID_ROOT"
 git -C "$ANDROID_ROOT" commit -qm unpublished --allow-empty
 seed_sha=$(git -C "$ANDROID_ROOT" rev-parse HEAD)
+mkdir -p "$remote/design/pages" "$remote/app/src"
+touch "$remote/design/pages/not-needed.png" "$remote/app/src/needed.kt"
+git -C "$remote" add design app
 git -C "$remote" commit -qm upstream --allow-empty
 upstream_sha=$(git -C "$remote" rev-parse HEAD)
 # Replace only the allowlisted origin for the temporary launcher, keeping the kit intact.
@@ -36,6 +39,8 @@ PY
 cd "$HOME/backend-seed"
 bash "$HOME/launch.sh"
 dst="$HOME/yujian-r37/android"
+test -f "$dst/app/src/needed.kt"
+test ! -e "$dst/design/pages/not-needed.png"
 test "$(git -C "$dst" rev-parse HEAD)" = "$upstream_sha"
 test "$(git -C "$dst" branch --show-current)" = codex/r37-mobile
 test "$(git -C "$dst" rev-parse main)" = "$seed_sha"

@@ -65,6 +65,15 @@ prepare() {
       echo "无法取得统一后台分支"; exit 3
     fi
     step "$repo.checkout" "检出 $branch，首次下载资源可能需要几分钟"
+    if [[ "$repo" == Yujian_App_Aistudio ]]; then
+      echo "R37 Android 精简检出，保留 Gradle、业务模块和工具，跳过设计图库"
+      df -h "$P"
+      df -i "$P"
+      git -C "$tmp" sparse-checkout set --cone --no-sparse-index \
+        app application-core recognition-domain recognition-runtime waterlight-renderer \
+        recognition-ui recognition-result-components recognition-result-ui magictouch-runtime \
+        gradle buildSrc build-logic scripts tools .github
+    fi
     git -C "$tmp" switch -C "$branch" --no-track "refs/remotes/origin/$base"
     mv -T "$tmp" "$dst"
   else
