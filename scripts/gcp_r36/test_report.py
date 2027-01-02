@@ -1,10 +1,24 @@
 import csv,unittest
 from collections import Counter
-import report,traffic
+import report,traffic,compare
 
 class Receipt(unittest.TestCase):
     def rows(self,name):
         with (report.out/(name+'.csv')).open() as f:return list(csv.DictReader(f))
+
+    def test_partial(self):
+        row=dict(ns='public',rel='x',col='id',typ='int4',nullable='NO')
+        results={'old.structure':[row]}
+        self.assertEqual(next(compare.structures(results))[2],'VISIBILITY_UNKNOWN')
+        results['new.structure']=[dict(row,typ='int8')]
+        self.assertEqual(next(compare.structures(results))[3],('typ',))
+
+    def test_generations(self):
+        a=dict(key='synthetic',generation=1,source='fixture',sha256='a'*64)
+        self.assertEqual(compare.content(a,dict(a,generation=2)),'SEPARATE_GENERATIONS')
+        self.assertEqual(compare.content(a,dict(a,sha256='a'*12)),'UNKNOWN')
+        self.assertEqual(compare.content(a,dict(a,source='cache')),'UNKNOWN')
+        self.assertEqual(compare.content(a,a),'BYTE_MATCH_ONLY')
 
     def test_drift(self):
         with self.assertRaises(ValueError):list(report.serving(dict(name='x',trafficStatuses=[dict(percent=99)])))
