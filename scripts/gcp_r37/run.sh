@@ -9,6 +9,8 @@ flock -n 9 || exit 75
 export PATH="$HOME/yujian/tools/r161-browser/bin:$PATH"
 export PYTHON="$E/../gcp-r31/20261231T085800Z/venv/bin/python"
 case "${1:-status}" in
+  conflicts) "$PYTHON" -m scripts.gcp_r37.conflicts ;;
+  sources) "$PYTHON" -m scripts.gcp_r37.sources ;;
   account|slots|negative) "$PYTHON" -m scripts.gcp_r37.joint "$1" ;;
   enable-entry) python3 scripts/gcp_r37/checks.py; "$PYTHON" -m pytest -q scripts/gcp_r37/test_relay.py; "$PYTHON" scripts/gcp_r37/entry.py "$1" ;;
   verify-entry|undo-entry) "$PYTHON" scripts/gcp_r37/entry.py "$1" ;;
