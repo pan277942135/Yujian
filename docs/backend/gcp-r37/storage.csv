@@ -1,0 +1,10 @@
+domain,authority,write_path,storage,control
+账号与资料,users及隐私设置和审计,app.auth_api,唯一PG15,账号ID与profile_version和会话代次
+头像,users.avatar_object_name,POST /api/v1/me/avatar,user_avatars/{user_id}/,仅本人及获授权管理读
+鱼获,fish_catches,app.catches_api,user_catches/{user_id}/,按user_id与client_record_id唯一和回读
+B面,既有鱼获与作业关联,原授权作业入口,fish-bside/,只复用既有对象不启动训练
+鱼鉴,fish_species及fish_cards及版本审核表,现有R33私有Writer,fish-assets/fish-knowledge/{species}/{role}/,激活版本和同一审计链
+发布流水,r33.events及r33.readback,同一Writer,唯一PG15,指针和回读锁
+标准动态徽章,稳定素材ID与原始权属,统一资产中心授权操作,同一业务桶隔离目录,无真实源保留目录不得另建素材库
+旧业务源,仅限已授权缺失量,禁止新双写,旧GCP及腾讯历史留存,不删不覆盖不整库搬运
+训练与研发,原工厂独立用途,本轮不改变,原有训练资源,禁止将原始训练集复制进业务桶或新增计费任务

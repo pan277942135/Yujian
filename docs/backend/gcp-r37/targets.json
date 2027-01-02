@@ -1,0 +1,24 @@
+{
+  "version": "R3.7",
+  "backend_main": "f0737a073bef5db7e5a576e6e1a1bf09143d2966",
+  "unified": "f2eb5d69a5748abadf37901c28cda127d390dbcd",
+  "android_main": "a2fdcea86b221b8e0cde4341595caca3c98e7027",
+  "project": "project-9ed80efd-dc7c-4960-b6b",
+  "number": "675975160410",
+  "region": "asia-east1",
+  "sql": "yujian-r3",
+  "database": "yujian_r3",
+  "bucket": "project-9ed80efd-dc7c-4960-b6b-r3-media",
+  "admin": "yujian-r32-web",
+  "writer": "yujian-r33-writer",
+  "upstream": "yujian-r3-test",
+  "gateway": "yujian-r31-mobile",
+  "package": "com.yujian.ai.uiv2",
+  "modes": {
+    "new_permanent_resources": false,
+    "dual_write": false,
+    "delete_old": false,
+    "auto_approve": false,
+    "training": false
+  }
+}

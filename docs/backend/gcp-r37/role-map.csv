@@ -1,0 +1,8 @@
+role,android_position,api_projection,required
+COVER_HERO,环形大卡,cover_hero_image + cover_hero_version_id + cover_hero_status,ACTIVE且唯一本鱼正版本优先
+COVER_LIST,旧封面兼容,cover_image,保留旧消费者不计入六槽
+HERO,01鱼种概览,knowledge_assets.HERO,不得复用封面
+IDENTIFICATION,02辨识,knowledge_assets.IDENTIFICATION,同种同角色
+ECO,03生态,knowledge_assets.ECO,兼容ECOLOGY
+GEAR,04装备,knowledge_assets.GEAR,兼容RECORD
+SKILL,05作钓,knowledge_assets.SKILL,兼容FISHING
