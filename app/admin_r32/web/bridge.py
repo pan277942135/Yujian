@@ -111,6 +111,10 @@ def install(app, active, session):
         e.setdefault("csrf", secrets.token_urlsafe(32))
         return e
 
+    @app.get("/admin/api/v1/asset-journal")
+    def journal(req: Request):
+        return invoke("journal", entry(req), {})
+
     @app.get("/admin/api/v1/asset-history/{sid}/{role}")
     def history(req: Request, sid: str, role: str):
         e = entry(req)

@@ -200,6 +200,12 @@ class Slot:
             )
         ]
 
+    def check_readback(self):
+        last = self.q("""select b.result from r33.events e left join r33.readback b on b.id=e.id
+                         where slot=:slot and (e.payload::json->>'action') in ('publish','restore')
+                         order by seq desc limit 1""")
+        return bool(last and last[0]["result"] != "ACTIVE")
+
     def history(self):
         current = self.current()
         records = self.events()
@@ -213,7 +219,11 @@ class Slot:
                 item = r["media"]
             else:
                 item = r.get("before")
-                if not item or item["obj"] == current["obj"]:
+                if (
+                    not item
+                    or item["obj"] == current["obj"]
+                    or str(item.get("version")) == "211"
+                ):
                     continue
                 kind = "restore"
             entries.append(
@@ -228,6 +238,7 @@ class Slot:
                 )
             )
         return dict(
+            locked=self.check_readback(),
             expected=fingerprint(current),
             title=current["content"].get("title"),
             description=current["content"].get("description"),
@@ -447,6 +458,7 @@ class Slot:
             event = json.loads(prior[0]["payload"])
             check(event["signature"] == signature)
             return event
+        check(not self.check_readback(), "上次回读异常，已锁定槽位，需核对")
         current = self.current(True)
         check(fingerprint(current) == body["expected"])
         event = dict(
@@ -470,7 +482,11 @@ class Slot:
             restore = action == "restore"
             if restore:
                 media = selected.get("before")
-                check(media and media["obj"] != current["obj"])
+                check(
+                    media
+                    and media["obj"] != current["obj"]
+                    and str(media.get("version")) != "211"
+                )
             else:
                 check(
                     selected["action"] == "upload"
@@ -493,6 +509,37 @@ class Slot:
 
 
 def execute(engine, bucket, actor, action, body, raw=b""):
+    if action == "journal":
+        with engine.begin() as db:
+            rows = db.execute(
+                text("""select e.slot,e.payload,b.result from r33.events e
+                left join r33.readback b on b.id=e.id order by e.seq desc limit 501""")
+            )
+            items = []
+            used = set()
+            advanced = set()
+            for slot, payload, result in rows:
+                r = json.loads(payload)
+                if r["action"] == "publish":
+                    used.add(r["target"])
+                if r["action"] != "upload":
+                    advanced.add(slot)
+                items.append(
+                    dict(
+                        key=slot,
+                        actor=sha(r["actor"].encode())[:10],
+                        action=r["action"],
+                        reason=r["reason"],
+                        time=r["time"],
+                        before=(r.get("prior") or {}).get("version"),
+                        after=(r.get("after") or {}).get("version"),
+                        pending=slot not in advanced
+                        and r["action"] == "upload"
+                        and r["id"] not in used,
+                        result=result,
+                    )
+                )
+            return dict(items=items[:500], truncated=len(items) > 500)
     args = bucket, body["species_id"], body["role"]
     with engine.begin() as db:
         slot = Slot(db, *args)

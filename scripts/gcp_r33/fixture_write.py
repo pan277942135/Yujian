@@ -117,10 +117,18 @@ def run(role):
         saved == call("upload", draft, png("blue"))
         and read()["expected"] == first["expected"]
     )
+    journal = call("journal", {})
+    assert not journal["truncated"] and journal["items"][0]["pending"]
+    assert journal["items"][0]["key"] == "demo/" + role
+    assert journal["items"][0]["actor"] == sha(b"owner:demo")[:10]
+    assert "media" not in journal["items"][0] and "payload" not in journal["items"][0]
     attempt = body(saved["id"])
     pub = call("publish", attempt)
     assert pub["state"] == "ACTIVE" and read()["url"] == pub["url"]
     assert call("publish", attempt) == pub
+    journal = call("journal", {})["items"]
+    assert not journal[1]["pending"] and journal[0]["result"] == "ACTIVE"
+    assert not read()["locked"]
     try:
         call("upload", dict(draft, request_id=str(uuid.uuid4())), png("green"))
     except HTTPException as err:

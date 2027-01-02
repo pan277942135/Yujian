@@ -1,4 +1,5 @@
 import hashlib, io, json, os, re, time, threading
+from typing import Annotated, Literal
 from datetime import date, datetime, timezone
 from pathlib import Path
 from functools import lru_cache
@@ -213,7 +214,10 @@ def page(sql, cursor, limit, **p):
 limit_q = Query(20, ge=1, le=100)
 cursor_q = Query(0, ge=0, le=100000)
 users_sql = """select u.id,left(u.nickname,1)||'••' nickname,u.disabled,u.created_at,
-u.avatar_object_name is not null avatar,(select count(*) from fish_catches f where f.user_id=u.id and f.deleted_at is null) catches"""
+u.avatar_object_name is not null avatar,stats.catches,stats.latest_at"""
+user_stats = """ from users u cross join lateral (
+select count(*) catches,max(captured_at) latest_at,count(distinct species_id) species_count,
+max(length_cm) longest from fish_catches f where f.user_id=u.id and f.deleted_at is null) stats"""
 
 
 @app.get(api + "/users")
@@ -222,12 +226,14 @@ def users(
     status: str = Query("", pattern="^(enabled|disabled)?$"),
     cursor: int = cursor_q,
     limit: int = limit_q,
+    sort: Literal["asc","desc"] = "desc",
 ):
     return page(
         users_sql
-        + " from users u where strpos(lower(u.nickname),lower(:q))>0"
+        + user_stats
+        + " where (cast(u.id as text)=:q or strpos(lower(coalesce(u.nickname,'')),lower(:q))>0)"
         + (" and u.disabled=:disabled" if status else "")
-        + " order by u.created_at desc,u.id",
+        + (" order by u.created_at asc,u.id" if sort=="asc" else " order by u.created_at desc,u.id"),
         cursor,
         limit,
         q=q,
@@ -239,7 +245,7 @@ def users(
 def user(id: str):
     return one(
         users_sql
-        + ",p.ai_model_improvement_enabled consent from users u left join user_privacy_settings p on p.user_id=u.id where u.id=:id",
+        + ",stats.species_count,stats.longest,p.ai_model_improvement_enabled consent" + user_stats + " left join user_privacy_settings p on p.user_id=u.id where u.id=:id",
         id=id,
     )
 
@@ -256,8 +262,12 @@ def catches(
     end: date | None = Query(None, alias="to"),
     cursor: int = cursor_q,
     limit: int = limit_q,
+    sort: Literal["asc","desc"] = "desc",
+    q: Annotated[str, Query(max_length=64)] = "",
 ):
     sql = catch_sql
+    if q:
+        sql += " and (id=:q or user_id=:q or species_id=:q or strpos(lower(species_name),lower(:q))>0)"
     if user_id:
         sql += " and user_id=:uid"
     if species_id:
@@ -269,9 +279,10 @@ def catches(
     if end:
         sql += " and captured_at < cast(cast(:end as date)+1 as timestamp) at time zone 'Asia/Shanghai'"
     return page(
-        sql + " order by captured_at desc,id",
+        sql + (" order by captured_at asc,id" if sort=="asc" else " order by captured_at desc,id"),
         cursor,
         limit,
+        q=q,
         uid=user_id,
         sid=species_id,
         start=start,
@@ -398,7 +409,9 @@ decode_lock = threading.Lock()
 
 
 @app.get(api + "/media/{kind}/{id}")
-def media(kind: str, id: str):
+def media(kind: str, id: str, size: int = 640):
+    if size not in (192, 640, 1600):
+        raise HTTPException(400)
     if env.get("MEDIA_SUB") != env["OWNER_SUB"]:
         raise HTTPException(403)
     if kind not in media_sql or (
@@ -430,7 +443,7 @@ def media(kind: str, id: str):
             with Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as im:
                 if im.width * im.height > 16000000:
                     raise HTTPException(413)
-                im.thumbnail((640, 640))
+                im.thumbnail((size, size))
                 out = io.BytesIO()
                 ImageOps.exif_transpose(im).convert("RGB").save(out, "JPEG", quality=84)
                 return Response(out.getvalue(), media_type="image/jpeg")
