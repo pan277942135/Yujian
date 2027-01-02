@@ -22,7 +22,7 @@ def adb(*args,**kw):
     return ops.cmd('adb','-s',serial,*args,**kw)
 
 
-def run():
+def run(provision=False):
     ops.require(adb('emu','avd','name').splitlines()[0]=='R37_A','device drift')
     ops.s.update(json.loads((out.parent/'gcp-r31/20261231T085800Z/checkpoint.json').read_text()))
     ops.assert_private(ops.verify_service()[1])
@@ -31,16 +31,19 @@ def run():
     ops.require(url==ops.s['upstream'] and ops.request(url,private=True).json()['revision']==ops.s['original_revision'],'upstream drift')
     accounts=[json.loads((out/('private-'+name+'.json')).read_text()) for name in ('a','b')]
     key='r31_'+secrets.token_hex(8)
-    marker=out/'secondary-user'
-    if not marker.exists():
-        result=adb('shell','pm','create-user','R37_B')
-        ops.require(result.startswith('Success:'),'create user')
-        marker.write_text(result.split()[-1])
-    uid=marker.read_text().strip()
-    ops.require(uid.isdecimal() and int(uid)>0 and 'UserInfo{'+uid+':R37_B:' in adb('shell','pm','list','users'),'wrong user')
-    adb('shell','am','start-user','-w',uid,timeout=180)
-    for name in (package,package+'.test'):
-        adb('shell','cmd','package','install-existing','--user',uid,name)
+    if provision:
+        uid='0'
+    else:
+        marker=out/'secondary-user'
+        if not marker.exists():
+            result=adb('shell','pm','create-user','R37_B')
+            ops.require(result.startswith('Success:'),'create user')
+            marker.write_text(result.split()[-1])
+        uid=marker.read_text().strip()
+        ops.require(uid.isdecimal() and int(uid)>0 and 'UserInfo{'+uid+':R37_B:' in adb('shell','pm','list','users'),'wrong user')
+        adb('shell','am','start-user','-w',uid,timeout=180)
+        for name in (package,package+'.test'):
+            adb('shell','cmd','package','install-existing','--user',uid,name)
     directory='cache/'+key
     shell=['shell','-T','run-as',package,'--user',uid]
     with tempfile.TemporaryDirectory(dir=out) as tmp,socket.socket() as listener:
@@ -64,6 +67,16 @@ def run():
             adb(*shell,'mkdir',directory)
             for name in ('probe.p12','peer.crt'):
                 adb(*shell,'sh','-c',"'cat > "+directory+'/'+name+"'",data=(root/name).read_bytes())
+            if provision:
+                start=adb('shell','date','+%s')
+                report=adb('shell','am','instrument','-w','-e','class','com.yujian.ai.R37QaSessionTest',
+                           '-e','synthetic',key,'-e','privatePort',remote,
+                           package+'.test/androidx.test.runner.AndroidJUnitRunner',timeout=180)
+                (out/'qa-session.log').write_text(report)
+                log=adb('logcat','-d','-T',start+'.000','-s','R31Proof:I','*:S')
+                ops.require('OK (1 test)' in report and 'QA_KEYSTORE_RESTORED' in log,'QA session')
+                print('QA_KEYSTORE_RESTORED')
+                return
             adb(*shell,'mkfifo',directory+'/login')
             with subprocess.Popen(['adb','-s',serial,*shell,'sh','-c',"'timeout 90 sh -c \"cat > "+directory+"/login\"'"],
                                   stdin=subprocess.PIPE,stdout=subprocess.DEVNULL) as writer:
@@ -87,4 +100,5 @@ def run():
 
 
 if __name__=='__main__':
-    run()
+    import sys
+    run(sys.argv[1:]==["provision"])

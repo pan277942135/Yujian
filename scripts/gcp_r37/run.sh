@@ -16,6 +16,7 @@ case "${1:-status}" in
   verify-entry|undo-entry) "$PYTHON" scripts/gcp_r37/entry.py "$1" ;;
   public) "$PYTHON" -m scripts.gcp_r37.public ;;
   delivery|private-test|web-qa) bash scripts/gcp_r37/android.sh "$1" ;;
+  qa-session) "$PYTHON" -m scripts.gcp_r37.recovery provision ;;
   recovery) "$PYTHON" -m scripts.gcp_r37.recovery ;;
   device) bash scripts/gcp_r37/device.sh ;;
   review) python3 scripts/gcp_r37/review.py ;;
