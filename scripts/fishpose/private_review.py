@@ -10,7 +10,17 @@ def main():
     parser.add_argument("--port", type=int, default=8426)
     parser.add_argument("--readonly", action="store_true")
     parser.add_argument("--provision", metavar="SUBJECT")
+    parser.add_argument("--https-host", help="Dedicated DNS name on a local TLS gateway")
+    parser.add_argument("--probe", choices=("synthetic", "approved"))
     args = parser.parse_args()
+    if args.probe and args.provision:
+        parser.error("Provision separately")
+    if args.https_host is not None:
+        from scripts.fishpose.review_gateway import validate_host
+
+        validate_host(args.https_host)
+        if args.provision:
+            parser.error("Provision separately")
     os.umask(0o077)
     base = args.directory.absolute()
     base.mkdir(mode=0o700, exist_ok=True)
@@ -28,7 +38,7 @@ def main():
             or path.stat().st_nlink != 1
         ):
             parser.error("Untrusted file")
-    permitted = "FISHPOSE_AUDIT_READONLY_DSN FISHPOSE_ACCESS_FILE FISHPOSE_CATALOG_FILE FISHPOSE_AUDIT_BUCKET FISHPOSE_ALLOWED_BATCHES FISHPOSE_MAGIC_DIR FISHPOSE_MAGIC_MANIFEST_SHA256 GOOGLE_APPLICATION_CREDENTIALS".split()
+    permitted = "FISHPOSE_AUDIT_READONLY_DSN FISHPOSE_ACCESS_FILE FISHPOSE_CATALOG_FILE FISHPOSE_AUDIT_BUCKET FISHPOSE_ALLOWED_BATCHES FISHPOSE_MAGIC_DIR FISHPOSE_MAGIC_MANIFEST_SHA256 GOOGLE_APPLICATION_CREDENTIALS CHROMIUM_BIN FISHPOSE_NODE PLAYWRIGHT_BROWSERS_PATH".split()
     cfg = {k: os.environ[k] for k in permitted if k in os.environ}
     os.environ.clear()
     os.environ.update(
@@ -44,6 +54,11 @@ def main():
         ORT_DISABLE_TELEMETRY="1",
         CONSOLE_ACCESS_KEY=secrets.token_urlsafe(40),
     )
+    if args.probe:
+        from scripts.fishpose.release_probe import run_probe
+
+        run_probe(args.probe == "approved")
+        return
     from app.fishpose import identity_provider as auth, storage, pilot
 
     if args.provision:
@@ -105,7 +120,8 @@ def main():
                     (COOKIE_NAME, _cookie_value(_configured_key())),
                 ):
                     response.set_cookie(
-                        name, value, httponly=True, samesite="strict", max_age=auth.TTL
+                        name, value, httponly=True, samesite="strict",
+                        secure=args.https_host is not None, max_age=auth.TTL,
                     )
                 return response
             if path == "/logout":
@@ -139,7 +155,12 @@ def main():
                 return RedirectResponse("/login", 303)
             return JSONResponse({"detail": e.detail}, status_code=e.status_code)
 
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    if args.https_host:
+        from scripts.fishpose.review_gateway import ReviewGateway
+
+        app.add_middleware(ReviewGateway, host=args.https_host)
+    else:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     if not args.readonly:
         threading.Thread(target=pilot.serve, daemon=True).start()
     uvicorn.run(
