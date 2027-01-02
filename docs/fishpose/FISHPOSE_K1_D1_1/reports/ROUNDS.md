@@ -27,3 +27,7 @@
 JS 堆不含系统和 GPU 内存。真图获取、推理、后处理、姿态、排队、网络、页面渲染、冷启动及峰值内存均无实测分母。浏览器专项在独立临时目录两轮执行 python -B -m scripts.fishpose.browser_geometry，结果见 REVIEW.md。旧版主干和 Android 动态 SHA 在交付核对时未漂移。
 
 最终页面代码下同一合同命令两轮本地 pytest 各 105 passed、5 warnings，40.65s、37.17s，无跳过。完整命令见合同第八节。所有真实图片验收仍需逐项证据。
+
+## 主干同步
+
+[最后一轮功能 CI df94fc9](https://github.com/pan277942135/Yujian/actions/runs/53228652554) 的 validate 与 Chromium 均成功，主测试 762 通过、4 跳过、8 警告。按用户追加授权从 main 8656ae7 快进同步代码与报告。同步只更新仓库，未启用生产服务、训练或真实审核。51 项验收仍为 25 项通过、26 项阻塞，真实可审 0/20。主干工作流结果以本次同步提交的 GitHub Actions 为准。
