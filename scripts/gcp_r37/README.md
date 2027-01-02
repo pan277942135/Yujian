@@ -1,28 +1,12 @@
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/../.."
-umask 077
-export E="$HOME/yujian-backend/evidence/gcp-r37" ANDROID_ROOT="$(realpath ../android)"
-export YJ_R31_OUT="$E"
-exec 9>"$E/task.lock"
-flock -n 9 || exit 75
-export PATH="$HOME/yujian/tools/r161-browser/bin:$PATH"
-export PYTHON="$E/../gcp-r31/20261231T085800Z/venv/bin/python"
-case "${1:-status}" in
-  account|slots|negative) "$PYTHON" -m scripts.gcp_r37.joint "$1" ;;
-  enable-entry|verify-entry|undo-entry) "$PYTHON" scripts/gcp_r37/entry.py "$1" ;;
-  public) "$PYTHON" -m scripts.gcp_r37.public ;;
-  delivery|private-test|web-qa) bash scripts/gcp_r37/android.sh "$1" ;;
-  recovery) "$PYTHON" -m scripts.gcp_r37.recovery ;;
-  device) bash scripts/gcp_r37/device.sh ;;
-  review) python3 scripts/gcp_r37/review.py ;;
-  report) python3 scripts/gcp_r37/results.py; python3 docs/backend/gcp-r37/kit.py report "$E" ;;
-  pg) bash scripts/gcp_r31/local.sh ;;
-  web) python3 scripts/gcp_r33/unified_ui_test.py && bash scripts/gcp_r33/owner_test.sh ;;
-  resume) python3 scripts/gcp_r37/checks.py; python3 scripts/gcp_r37/release.py resume ;;
-  status|verify|rollback) python3 scripts/gcp_r37/release.py "$@" ;;
-  *) exit 64 ;;
-esac
+# R3.7 增量部署与验收
+
+在后台仓库运行 `scripts/gcp_r37/run.sh <命令>`。脚本复用原 VM、Android 工作树及私有证据目录。写任务串行执行，退出码 75 表示已有任务持锁。
+
+- `status` 读取部署状态。`resume` 先做隔离检查再增量部署。`verify` 核对活动修订和权限边界。`rollback` 回退本次部署，不回退业务内容。
+- `pg` 和 `web` 运行隔离测试。`public` 验证手机公网入口。公网未验证时使用 `private-test` 构建内部包，不生成公网回执。
+- 在独占的 API 36 模拟器 R37_A（emulator-5636）运行 `device` 安装当前提交的内部包和测试包，执行鱼鉴合同和私有业务测试。图形进程异常时该设备可使用 lavapipe 启动。
+- `qa-session` 通过私有通道验证测试账号。`ui` 在已安装的包上重跑登录及隐私组件测试，保留每次日志。组件测试不能替代普通网络的首次登录。
+- `account`、`negative`、`slots` 分别重跑账号、异常输入及六槽探测。`review` 输出离线核图包，不执行发布。`report` 汇总验收表。
 
 ## 原 HTTPS 入口
 

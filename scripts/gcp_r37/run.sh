@@ -18,6 +18,7 @@ case "${1:-status}" in
   delivery|private-test|web-qa) bash scripts/gcp_r37/android.sh "$1" ;;
   qa-session) "$PYTHON" -m scripts.gcp_r37.recovery provision ;;
   recovery) "$PYTHON" -m scripts.gcp_r37.recovery ;;
+  ui) bash scripts/gcp_r37/ui.sh ;;
   device) bash scripts/gcp_r37/device.sh ;;
   review) python3 scripts/gcp_r37/review.py ;;
   report) python3 scripts/gcp_r37/results.py; python3 docs/backend/gcp-r37/kit.py report "$E" ;;
