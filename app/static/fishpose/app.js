@@ -1,4 +1,4 @@
-import {$,h,div,small,link,button,error,notice,title,root,request,session,refresh,states,enc} from './common.js'
+import {$,h,div,small,link,button,error,notice,title,root,request,session,refresh,states,enc,practice} from './common.js'
 
 const pages={
   '':'总览',samples:'样本选择',prelabel:'预标任务',review:'姿态快审',
@@ -49,9 +49,9 @@ function home() {
 
 const channel=window.BroadcastChannel?new BroadcastChannel('fishpose-session'):null
 if (channel) channel.onmessage=event=>{
-  if (event.data==='logout' && session.real) {
+  if (event.data==='logout' && (session.real || practice)) {
     window.dispatchEvent(new Event('fp-signout'))
-    location.replace('/login')
+    location.replace(document.body.dataset.gateway?'/fishpose/':'/login')
   }
 }
 const lock=h('dialog','')
@@ -60,7 +60,7 @@ lock.oncancel=e=>e.preventDefault()
 window.addEventListener('fp-restricted',event=>{
   if (!session.real || lock.open) return
   if (event.detail!==401) window.dispatchEvent(new Event('fp-signout'))
-  const login=Object.assign(h('a','','重新登录'),{href:'/login',target:'_blank',rel:'noopener'})
+  const login=Object.assign(h('a','','重新登录'),{href:document.body.dataset.gateway?'/fishpose/':'/login',target:'_blank',rel:'noopener'})
   const retry=button('恢复本页',async()=>{
     try {
       await refresh()
@@ -76,8 +76,16 @@ window.addEventListener('fp-restricted',event=>{
 async function start() {
   await refresh()
   if (session.solo) {
+    if (document.body.dataset.gateway) {
+      const practiceLink=Object.assign(h('a','soft',practice?'返回正式审核':'合成练习'),{
+        href:(practice?'':'/practice')+'/legacy/fishpose/review'})
+      $('how').before(practiceLink)
+      const badge=document.querySelector('.brand')
+      badge.firstChild.after(h('strong','',practice?'练习 · 不计入标注':'正式审核'))
+      document.querySelector('body>header')?.remove()
+    }
     document.querySelector('.fp').classList.add('solo')
-    if (session.real && page==='review') {
+    if ((session.real || practice) && page==='review') {
       document.body.classList.add('quick-review')
       const nav=button('导航',()=>{
         const expanded=document.body.classList.toggle('show-nav')
@@ -92,12 +100,20 @@ async function start() {
     }
     $('help').querySelector('p:last-of-type').textContent='本人快审只针对获准开发样本，建议正确可直接确认。暂跳过不会计为完成，分离异常可手标。'
     $('issue').querySelector('option:last-child').remove()
-    if (session.real) $('how').after(button('注销',async()=>{
+    if (session.real || practice) $('how').after(button('注销',async()=>{
       if (document.querySelector('.fp .card.unsaved') && !confirm('注销将清空本页未保存的调整，确定退出？')) return
-      await request('/logout',{})
+      if (practice) {
+        const result=await fetch('/api/legacy/fishpose/summary',{cache:'no-store'})
+        if (result.ok) {
+          const {csrf}=await result.json()
+          const response=await fetch('/api/legacy/fishpose/logout',{method:'POST',
+            headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':crypto.randomUUID()},body:'{}'})
+          if (!response.ok) throw new Error('未能注销，请重试。')
+        } else if (result.status!==401) throw new Error('未能注销，请重试。')
+      } else await request('/logout',{})
       channel?.postMessage('logout')
       window.dispatchEvent(new Event('fp-signout'))
-      location.replace('/login')
+      location.replace(document.body.dataset.gateway?'/fishpose/':'/login')
     },'bare'))
     revealActive()
     if (!page || ['overview','samples','prelabel','cases'].includes(page)) {

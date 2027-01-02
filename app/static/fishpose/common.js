@@ -1,4 +1,6 @@
-export const root = '/legacy/fishpose', api = '/api' + root
+export const practice = globalThis.location?.pathname?.startsWith('/practice/') === true
+const prefix = practice ? '/practice' : ''
+export const root = prefix + '/legacy/fishpose', api = prefix + '/api/legacy/fishpose'
 export const session = {}, $ = id => document.getElementById(id)
 export const states = {
   pending:'待审',draft:'草稿',direction_reviewed:'方向已审',six_reviewed:'六点已审',

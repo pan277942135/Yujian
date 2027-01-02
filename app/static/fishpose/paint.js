@@ -1,5 +1,5 @@
 // R3.1 marker vocabulary. Coordinates always refer to the upright frame.
-import {copy,httpError} from './common.js'
+import {copy,httpError,practice} from './common.js'
 
 export const names=['吻端','尾端','背侧','鱼眼','鳃盖','背鳍','尾柄','胸鳍','腹侧']
 export const core=[0,1,2,3,6,8]
@@ -47,6 +47,7 @@ export async function loadMedia(r,full,signal) {
   async function load(path) {
     const url=new URL(path,location.origin)
     if (url.origin!==location.origin || !url.pathname.startsWith('/api/legacy/fishpose/media/')) throw new Error('无效媒体路径')
+    if (practice) url.pathname='/practice'+url.pathname
     const response=await fetch(url,{cache:'no-store',signal,redirect:'error'})
     if (!response.ok) throw httpError(response.status)
     const bitmap=await createImageBitmap(await response.blob())

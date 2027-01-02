@@ -12,6 +12,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--port", type=int, default=8417)
     parser.add_argument("--readonly", action="store_true")
+    parser.add_argument("--review-only", action="store_true")
     parser.add_argument("--solo", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
@@ -47,7 +48,7 @@ def main():
         FISHPOSE_ISOLATED="1",
         FISHPOSE_SOURCE_MODE="fixture",
         FISHPOSE_READONLY=str(int(args.readonly)),
-        FISHPOSE_ROLE="admin",
+        FISHPOSE_ROLE="reviewer" if args.review_only else "admin",
         FISHPOSE_SOLO=str(int(args.solo)),
         ORT_DISABLE_TELEMETRY="1",
     )
@@ -83,6 +84,8 @@ def main():
         )
         return response
 
+    if args.review_only:
+        app.router.on_startup.clear()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     print("Local login key file:", key, flush=True)
     uvicorn.run(

@@ -12,7 +12,20 @@ def main():
     parser.add_argument("--provision", metavar="SUBJECT")
     parser.add_argument("--https-host", help="Dedicated DNS name on a local TLS gateway")
     parser.add_argument("--probe", choices=("synthetic", "approved"))
+    parser.add_argument("--cloud-ip")
+    parser.add_argument("--link-dir", type=Path)
+    parser.add_argument("--practice-dir", type=Path)
     args = parser.parse_args()
+    binding = None
+    if args.cloud_ip:
+        import ipaddress
+        ip = ipaddress.IPv4Address(args.cloud_ip)
+        if not (ip.is_private and not ip.is_unspecified and not ip.is_loopback
+                and args.https_host and args.link_dir and args.practice_dir):
+            parser.error("Private Web integration requires a private address and TLS")
+        binding = json.loads((args.link_dir / "bridge.json").read_text())
+        if not binding["service_id"].isdecimal():
+            parser.error("Missing service identity")
     if args.probe and args.provision:
         parser.error("Provision separately")
     if args.https_host is not None:
@@ -113,7 +126,11 @@ def main():
                     or int(request.headers.get("content-length", "9000")) > 8192
                 ):
                     return Response(status_code=403)
-                token = auth.login(str((await request.form()).get("access_key", "")))
+                owner = request.headers.get("x-fp-owner")
+                if owner and binding:
+                    token = auth.web_session(owner, binding)
+                else:
+                    token = auth.login(str((await request.form()).get("access_key", "")))
                 response = RedirectResponse(root, 303)
                 for name, value in (
                     (auth.COOKIE, token),
@@ -131,6 +148,16 @@ def main():
                     response.delete_cookie(name)
                 return response
             auth.authenticate(request.cookies.get(auth.COOKIE, ""))
+            if binding:
+                if path.startswith("/practice/"):
+                    from scripts.fishpose.cloud_link import practice
+                    return await practice(request, args.practice_dir)
+                # Cloud Run holds only a scoped review ticket. Never send the
+                # Legacy console credential through the public gateway.
+                request.scope["headers"] = [
+                    (k, v) for k,v in request.scope["headers"] if k != b"cookie"
+                ] + [(b"cookie", (auth.COOKIE + "=" + request.cookies[auth.COOKIE]
+                    + "; " + COOKIE_NAME + "=" + _cookie_value(_configured_key())).encode())]
             if path == "/":
                 return RedirectResponse(root, 303)
             if not (
@@ -163,8 +190,14 @@ def main():
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     if not args.readonly:
         threading.Thread(target=pilot.serve, daemon=True).start()
+    tls = {}
+    if binding:
+        from scripts.fishpose.cloud_link import ServiceIdentity
+        app = ServiceIdentity(app, binding["service_id"])
+        tls = dict(ssl_keyfile=str(args.link_dir / "link.key"),
+                   ssl_certfile=str(args.link_dir / "link.pem"))
     uvicorn.run(
-        app, host="127.0.0.1", port=args.port, proxy_headers=False, access_log=False
+        app, host=args.cloud_ip or "127.0.0.1", port=args.port, proxy_headers=False, access_log=False, **tls
     )
 
 

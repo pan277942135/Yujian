@@ -55,7 +55,7 @@ function updateSelection() {
     entry.pick.title=ids.has(id)?'选择此项':hints(entry.r) || '不符合批量条件'
   }
   if (samples) $('gap').textContent='计划 '+quantity.value+' · 已选 '+n+' · 缺口 '+Math.max(0,Number(quantity.value)-n)
-  else if (session.real) {
+  else if (session.real || document.body.dataset.gateway) {
     const batchVisible=!!eligible.length || !!undoId
     $('selectAll').closest('.batch').hidden=!batchVisible
     $('skip').textContent=drafts.size?'未保存 '+drafts.size:''
@@ -315,6 +315,9 @@ async function load(start=0,changeURL=true) {
     ? '暂无获准的开发样本。首张准备好后会自动显示。'
     : '当前筛选下没有样本'))
   $('page').hidden=session.real && !offset && total<=PAGE
+  if (!rows.length && session.real && !session.counts.instances && document.body.dataset.gateway) {
+    grid.firstChild.append(div('note',Object.assign(h('a','main','用合成鱼体验标注 →'),{href:'/practice/legacy/fishpose/review'})))
+  }
   if (changeURL) history.replaceState({},'',url())
   $('page').replaceChildren(
     button('上一页',()=>load(Math.max(0,offset-PAGE)),'',!offset),
@@ -484,6 +487,7 @@ async function advance(item) {
 }
 function saved(item) {
   lastSaved=item
+  $('soloUndo').disabled=busy
   $('soloUndo').hidden=false
 }
 const undoLast={
@@ -544,6 +548,7 @@ async function approve(entry,six) {
   } finally {
     entry.card.inert=false
     busy=false
+    if ($('soloUndo')) $('soloUndo').disabled=false
   }
 }
 function soloActions(entry,info,canEdit,draft) {

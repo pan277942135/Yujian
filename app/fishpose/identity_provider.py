@@ -85,6 +85,22 @@ def login(password):
     return token
 
 
+def web_session(owner, binding):
+    """Called only by the verified Web service, after checking its passkey session."""
+    a = account()
+    require(hmac.compare_digest(owner, binding["owner"])
+            and hmac.compare_digest(sha(a["subject"].encode()), binding["reviewer"]), "未授权", 403)
+    now = int(time.time())
+    with closing(connect()) as db, db:
+        db.execute("insert into audit(ts,action) values(?,?)", (now, "web_login"))
+        token = secrets.token_urlsafe(32)
+        db.execute("delete from session where expires<=?", (now,))
+        db.execute("delete from loaded where ts<?", (now - TTL,))
+        db.execute("insert into session(id,account,expires) values(?,?,?)",
+                   (sha(token.encode()), sha(dump(a).encode()), now+TTL))
+    return token
+
+
 def authenticate(token):
     a = account()
     sid = sha(token.encode())

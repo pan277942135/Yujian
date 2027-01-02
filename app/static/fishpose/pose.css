@@ -287,3 +287,8 @@ body.fp-shell{margin:0;background:#f4f7f7}
  .quick-review .fp .meter{margin:5px 0}
  .quick-review .fp .ctop{padding:7px 10px}
 }
+
+body[data-gateway] .brand strong{font-size:13px;color:#006459}
+body[data-gateway] .title a,body[data-gateway] .empty a{padding:9px 12px;border-radius:10px;text-decoration:none;font-weight:600}
+body[data-gateway] .empty .note{margin-top:22px}
+body[data-gateway] .title a{color:#006459;background:#deefea}
